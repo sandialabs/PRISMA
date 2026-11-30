@@ -13,7 +13,7 @@ from ..util.active_parameter_fit_jax_lib import get_nonlin_f_x_j, \
 from prisma.file import save_np_val
 from prisma.plot import plot_predictive_train_iter, \
     plot_acq_train_iter, plot_predictive_acq_train_iter, plot_w_rmse, \
-    plot_w_i_err, plot_predictive_rmse
+    plot_w_i_err, plot_predictive_rmse, plot_posterior_train_iter
 from prisma.samplers.abstract import AbstractDomainSampler
 
 
@@ -71,13 +71,23 @@ class AbstractActiveParameterFit(ABC):
         save_np_val(save_dir, "acq_n.npy", self.acq_val_np)
 
     def plot_predictive_train_iter(self, y=None, title=True,
-                                   title_samples=False):
+                                   title_samples=False,
+                                   f_save=None):
         plot_predictive_train_iter(self.nonlin_f_j, self.acq_domain,
                                    self.beta, self.m_prior_jnp,
                                    self.var_prior_jnp,
                                    y=y,
                                    x_n=self.x_n_jnp, t_n=self.t_n_jnp,
-                                   title=title, title_samples=title_samples)
+                                   title=title, title_samples=title_samples,
+                                   f_save=f_save)
+
+    def plot_posterior_train_iter(self,
+                                  bounds=(-1., 1., -1., 1.), res=(.01, .01),
+                                  m_actual=None, f_save=None):
+        plot_posterior_train_iter(self.m_prior_jnp, self.var_prior_jnp,
+                                  bounds=bounds, res=res,
+                                  m_actual=m_actual, f_save=f_save)
+
 
     def plot_acq_train_iter(self):
         plot_acq_train_iter(self.acq_domain, self.acq_val_jnp)

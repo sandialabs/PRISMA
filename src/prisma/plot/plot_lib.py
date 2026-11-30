@@ -3,6 +3,8 @@ from matplotlib.axes import Axes
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import ArrayLike
+from os.path import splitext
+from scipy.stats import multivariate_normal
 from typing import Callable
 
 from prisma.apf.util.active_parameter_fit_jax_lib import get_nonlin_f_x_j, \
@@ -92,11 +94,11 @@ def plot_predictive_train_iter(nonlin_f, x, beta, m_prior,
                                y=None,
                                x_n=None, t_n=None, y_ML=None, title=True,
                                xlabel="$x$", ylabel="$y$",
-                               actual=True, title_samples=False):
+                               actual=True, title_samples=False,
+                               f_save=None):
     nonlin_f_N = get_nonlin_f_x_j(nonlin_f, x)
     for i in range(len(m_prior)):
-        plt.figure()
-        ax = plt.gca()
+        fig, ax = plt.subplots()
         plot_predictive_train_i(ax, nonlin_f_N, x, beta, m_prior,
                                 var_prior_l,
                                 i,
@@ -104,6 +106,48 @@ def plot_predictive_train_iter(nonlin_f, x, beta, m_prior,
                                 x_n=x_n, t_n=t_n, y_ML=y_ML, title=title,
                                 xlabel=xlabel, ylabel=ylabel,
                                 actual=actual, title_samples=title_samples)
+        if f_save is not None:
+            name, ext = splitext(f_save)
+            name_i = name + f"_{i}"
+            f_i = name_i + ext
+            save_figure(fig, f_save=f_i)
+
+
+def plot_pdf(ax, rv,
+             bounds=(-1., 1., -1., 1.), res=(.01, .01)):
+    x, y = np.mgrid[bounds[0]:bounds[1]:res[0], bounds[2]:bounds[3]:res[1]]
+    pos = np.dstack((x, y))
+    ax.contourf(x, y, rv.pdf(pos), cmap='viridis')
+
+
+def plot_posterior_train_i(ax: Axes, m_prior, var_prior,
+                           i,
+                           bounds=(-1., 1., -1., 1.), res=(.01, .01),
+                           m_actual=None):
+    rv = multivariate_normal(mean=m_prior[i, 1:],
+                             cov=var_prior[i, 1:, 1:])
+    plot_pdf(ax, rv, bounds=bounds, res=res)
+    if m_actual is not None:
+        ax.scatter(m_actual[1], m_actual[2], color='r', label="actual")
+        ax.legend(loc='upper left')
+    ax.set_xlabel("parameter 1")
+    ax.set_ylabel("parameter 2")
+    ax.set_title(f"Posterior Distribution of Training")
+
+
+def plot_posterior_train_iter(m_prior, var_prior,
+                              bounds=(-1., 1., -1., 1.), res=(.01, .01),
+                              m_actual=None, f_save=None):
+    for i in range(len(m_prior)):
+        fig, ax = plt.subplots()
+        plot_posterior_train_i(ax, m_prior, var_prior, i,
+                               bounds=bounds, res=res,
+                               m_actual=m_actual)
+        if f_save is not None:
+            name, ext = splitext(f_save)
+            name_i = name + f"_{i}"
+            f_i = name_i + ext
+            save_figure(fig, f_save=f_i)
 
 
 def plot_acq_train(ax: Axes, x, acq):

@@ -5,7 +5,26 @@ from jax import jit
 from numbers import Real
 from scipy import constants as const
 
-from .phys_mod_jax_lib import Ibeem_point_j
+from .phys_mod_jax_lib import beem_approx_j, Ibeem_point_j
+
+
+@jit
+def beem_approx_f_j(x: Array, w: Array) -> Array:
+    """
+    Compute list-vectorized parameterized BEEM equation.
+
+    Parameters
+    ----------
+    x
+        Bias voltage inputs
+    w
+        Model parameters
+
+    Returns
+    -------
+    BEEM current outputs
+    """
+    return beem_approx_j(x, w[0], w[1], w[2])
 
 
 @partial(jit, static_argnames='trapezoid_res')
