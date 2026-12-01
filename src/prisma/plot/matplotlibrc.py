@@ -30,7 +30,8 @@ def set_rc_journal():
 def set_rc_journal_const_wh():
     '''
     Figure style (journal): default panels, inward ticks on all sides,
-    1.0 pt lines, 12 pt text
+    1.0 pt lines, 12 pt text,
+    constrained_layout, dpi
     '''
     plt.rcParams.update({
         "font.size": 12,
@@ -48,7 +49,7 @@ def set_rc_journal_const_wh():
         "ytick.right": True,
         "xtick.major.width": 1.0,
         "ytick.major.width": 1.0,
-        "figure.figsize": (4, 3),
+        "figure.figsize": (4.0, 3.0),
         "figure.constrained_layout.use": True,
         "figure.dpi": 100
     })
