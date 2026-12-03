@@ -55,6 +55,16 @@ class AbstractActiveParameterFit(ABC):
         self.t_sampler.reset()
         self.fit()
 
+    def append_final_acq_val(self):
+        i_final = self.sample_ct + 1
+        x_next, acq_val_next = self._acquisition_f(i_final)
+        self.acq_val_jnp = jnp.vstack((self.acq_val_jnp, acq_val_next))
+
+    def ensure_final_acq_val(self):
+        prior_ct = self.sample_ct + 1
+        if len(self.acq_val_jnp) < prior_ct:
+            self.append_final_acq_val()
+
     def init_np_arrs(self):
         self.x_n_np, self.t_n_np, self.phi_n_np, \
             self.m_prior_np, self.var_prior_np, self.acq_val_np \
@@ -89,12 +99,14 @@ class AbstractActiveParameterFit(ABC):
                                   m_actual=m_actual, f_save=f_save)
 
     def plot_acq_train_iter(self):
+        self.ensure_final_acq_val()
         plot_acq_train_iter(self.acq_domain, self.acq_val_jnp)
 
     def plot_predictive_acq_train_iter(self, y=None, title=True,
                                        figsize=(8., 6.),
                                        title_samples=False,
                                        f_save=None):
+        self.ensure_final_acq_val()
         plot_predictive_acq_train_iter(self.nonlin_f_j, self.acq_domain,
                                        self.beta, self.m_prior_jnp,
                                        self.var_prior_jnp,
