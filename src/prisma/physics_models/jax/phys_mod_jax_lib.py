@@ -41,25 +41,6 @@ def beem_approx_j(x: Array, y0: Real, x0: Real, a: Real) -> Array:
     return y0 + jnp.heaviside(x - x0, 0.) * a * (x - x0)**n
 
 
-@jit
-def beem_approx_f_j(x: Array, w: Array) -> Array:
-    """
-    Compute list-vectorized parameterized BEEM equation.
-
-    Parameters
-    ----------
-    x
-        Bias voltage inputs
-    w
-        Model parameters
-
-    Returns
-    -------
-    BEEM current outputs
-    """
-    return beem_approx_j(x, w[0], w[1], w[2])
-
-
 @partial(jit, static_argnames='trapezoid_res')
 def lower_e_upper(vt: Real, vb: Real, lower_limit: Real, upper_limit: Real,
                   trapezoid_res: int) -> Real:

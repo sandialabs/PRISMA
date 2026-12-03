@@ -13,7 +13,7 @@ from ..util.active_parameter_fit_jax_lib import get_nonlin_f_x_j, \
 from prisma.file import save_np_val
 from prisma.plot import plot_predictive_train_iter, \
     plot_acq_train_iter, plot_predictive_acq_train_iter, plot_w_rmse, \
-    plot_w_i_err, plot_predictive_rmse
+    plot_w_i_err, plot_predictive_rmse, plot_posterior_train_iter
 from prisma.samplers.abstract import AbstractDomainSampler
 
 
@@ -55,6 +55,16 @@ class AbstractActiveParameterFit(ABC):
         self.t_sampler.reset()
         self.fit()
 
+    def append_final_acq_val(self):
+        i_final = self.sample_ct + 1
+        x_next, acq_val_next = self._acquisition_f(i_final)
+        self.acq_val_jnp = jnp.vstack((self.acq_val_jnp, acq_val_next))
+
+    def ensure_final_acq_val(self):
+        prior_ct = self.sample_ct + 1
+        if len(self.acq_val_jnp) < prior_ct:
+            self.append_final_acq_val()
+
     def init_np_arrs(self):
         self.x_n_np, self.t_n_np, self.phi_n_np, \
             self.m_prior_np, self.var_prior_np, self.acq_val_np \
@@ -71,19 +81,32 @@ class AbstractActiveParameterFit(ABC):
         save_np_val(save_dir, "acq_n.npy", self.acq_val_np)
 
     def plot_predictive_train_iter(self, y=None, title=True,
-                                   title_samples=False):
+                                   title_samples=False,
+                                   f_save=None):
         plot_predictive_train_iter(self.nonlin_f_j, self.acq_domain,
                                    self.beta, self.m_prior_jnp,
                                    self.var_prior_jnp,
                                    y=y,
                                    x_n=self.x_n_jnp, t_n=self.t_n_jnp,
-                                   title=title, title_samples=title_samples)
+                                   title=title, title_samples=title_samples,
+                                   f_save=f_save)
+
+    def plot_posterior_train_iter(self,
+                                  bounds=(-1., 1., -1., 1.), res=(.01, .01),
+                                  m_actual=None, f_save=None):
+        plot_posterior_train_iter(self.m_prior_jnp, self.var_prior_jnp,
+                                  bounds=bounds, res=res,
+                                  m_actual=m_actual, f_save=f_save)
 
     def plot_acq_train_iter(self):
+        self.ensure_final_acq_val()
         plot_acq_train_iter(self.acq_domain, self.acq_val_jnp)
 
     def plot_predictive_acq_train_iter(self, y=None, title=True,
-                                       title_samples=False):
+                                       figsize=(8., 6.),
+                                       title_samples=False,
+                                       f_save=None):
+        self.ensure_final_acq_val()
         plot_predictive_acq_train_iter(self.nonlin_f_j, self.acq_domain,
                                        self.beta, self.m_prior_jnp,
                                        self.var_prior_jnp,
@@ -91,7 +114,9 @@ class AbstractActiveParameterFit(ABC):
                                        y=y,
                                        x_n=self.x_n_jnp, t_n=self.t_n_jnp,
                                        title=title,
-                                       title_samples=title_samples)
+                                       figsize=figsize,
+                                       title_samples=title_samples,
+                                       f_save=f_save)
 
     def plot_w_rmse(self, w_act):
         plot_w_rmse(w_act, m_N_l=self.m_prior_jnp)
