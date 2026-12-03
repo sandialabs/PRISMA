@@ -55,15 +55,17 @@ class AbstractActiveParameterFit(ABC):
         self.t_sampler.reset()
         self.fit()
 
-    def append_final_acq_val(self):
+    def _append_final_acq_val(self):
         i_final = self.sample_ct + 1
         x_next, acq_val_next = self._acquisition_f(i_final)
         self.acq_val_jnp = jnp.vstack((self.acq_val_jnp, acq_val_next))
 
     def ensure_final_acq_val(self):
-        prior_ct = self.sample_ct + 1
-        if len(self.acq_val_jnp) < prior_ct:
-            self.append_final_acq_val()
+        acq_ct = len(self.acq_val_jnp)
+        if acq_ct == self.sample_ct:
+            self._append_final_acq_val()
+        elif acq_ct < self.sample_ct:
+            raise RuntimeError("All samples must be acquired")
 
     def init_np_arrs(self):
         self.x_n_np, self.t_n_np, self.phi_n_np, \
