@@ -66,6 +66,8 @@ class AbstractActiveParameterFit(ABC):
             self._append_final_acq_val()
         elif acq_ct < self.sample_ct:
             raise RuntimeError("All samples must be acquired")
+        else:
+            pass
 
     def init_np_arrs(self):
         self.x_n_np, self.t_n_np, self.phi_n_np, \
