@@ -62,12 +62,18 @@ class AbstractActiveParameterFit(ABC):
 
     def ensure_final_acq_val(self):
         acq_ct = len(self.acq_val_jnp)
+        prior_ct = self.sample_ct + 1
         if acq_ct == self.sample_ct:
             self._append_final_acq_val()
         elif acq_ct < self.sample_ct:
-            raise RuntimeError("All samples must be acquired")
-        else:
+            raise RuntimeError(
+                "All samples must be acquired, too few acq values")
+        elif acq_ct == prior_ct:
             pass
+        elif acq_ct > prior_ct:
+            raise RuntimeError("Too many acq vals")
+        else:
+            raise RuntimeError("Comparison error")
 
     def init_np_arrs(self):
         self.x_n_np, self.t_n_np, self.phi_n_np, \
