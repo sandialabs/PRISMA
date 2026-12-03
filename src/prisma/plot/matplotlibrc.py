@@ -58,7 +58,9 @@ def set_rc_journal_const_wh():
 def set_rc_journal_const_wh_x2():
     '''
     Figure style (journal): default panels, inward ticks on all sides,
-    1.0 pt lines, 12 pt text
+    1.0 pt lines, 12 pt text,
+    constrained_layout, dpi,
+    2x figsize
     '''
     plt.rcParams.update({
         "font.size": 20,
