@@ -61,13 +61,13 @@ def set_rc_journal_const_wh_x2():
     1.0 pt lines, 12 pt text
     '''
     plt.rcParams.update({
-        "font.size": 18,
-        "axes.labelsize": 18,
-        "axes.titlesize": 18,
-        "xtick.labelsize": 18,
-        "ytick.labelsize": 18,
-        "legend.fontsize": 18,
-        "figure.titlesize": 18,
+        "font.size": 20,
+        "axes.labelsize": 20,
+        "axes.titlesize": 20,
+        "xtick.labelsize": 20,
+        "ytick.labelsize": 20,
+        "legend.fontsize": 20,
+        "figure.titlesize": 20,
         "lines.linewidth": 2.0,
         "axes.linewidth": 2.0,
         "xtick.direction": "in",
