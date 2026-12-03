@@ -88,12 +88,13 @@ class AbstractActiveParameterFit(ABC):
                                   bounds=bounds, res=res,
                                   m_actual=m_actual, f_save=f_save)
 
-
     def plot_acq_train_iter(self):
         plot_acq_train_iter(self.acq_domain, self.acq_val_jnp)
 
     def plot_predictive_acq_train_iter(self, y=None, title=True,
-                                       title_samples=False):
+                                       figsize=(8., 6.),
+                                       title_samples=False,
+                                       f_save=None):
         plot_predictive_acq_train_iter(self.nonlin_f_j, self.acq_domain,
                                        self.beta, self.m_prior_jnp,
                                        self.var_prior_jnp,
@@ -101,7 +102,9 @@ class AbstractActiveParameterFit(ABC):
                                        y=y,
                                        x_n=self.x_n_jnp, t_n=self.t_n_jnp,
                                        title=title,
-                                       title_samples=title_samples)
+                                       figsize=figsize,
+                                       title_samples=title_samples,
+                                       f_save=f_save)
 
     def plot_w_rmse(self, w_act):
         plot_w_rmse(w_act, m_N_l=self.m_prior_jnp)

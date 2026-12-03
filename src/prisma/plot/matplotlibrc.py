@@ -52,3 +52,30 @@ def set_rc_journal_const_wh():
         "figure.constrained_layout.use": True,
         "figure.dpi": 100
     })
+
+
+def set_rc_journal_const_wh_x2():
+    '''
+    Figure style (journal): default panels, inward ticks on all sides,
+    1.0 pt lines, 12 pt text
+    '''
+    plt.rcParams.update({
+        "font.size": 18,
+        "axes.labelsize": 18,
+        "axes.titlesize": 18,
+        "xtick.labelsize": 18,
+        "ytick.labelsize": 18,
+        "legend.fontsize": 18,
+        "figure.titlesize": 18,
+        "lines.linewidth": 2.0,
+        "axes.linewidth": 2.0,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.top": True,
+        "ytick.right": True,
+        "xtick.major.width": 2.0,
+        "ytick.major.width": 2.0,
+        "figure.figsize": (8., 6.),
+        "figure.constrained_layout.use": True,
+        "figure.dpi": 100
+    })

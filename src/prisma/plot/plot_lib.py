@@ -89,6 +89,14 @@ def plot_predictive_train_i(ax, nonlin_f_N, x, beta, m_prior,
                           actual=actual, title_samples=title_samples)
 
 
+def save_figure_i(fig, f_save, i):
+    if f_save is not None:
+        name, ext = splitext(f_save)
+        name_i = name + f"_{i}"
+        f_i = name_i + ext
+        save_figure(fig, f_save=f_i)
+
+
 def plot_predictive_train_iter(nonlin_f, x, beta, m_prior,
                                var_prior_l,
                                y=None,
@@ -106,11 +114,7 @@ def plot_predictive_train_iter(nonlin_f, x, beta, m_prior,
                                 x_n=x_n, t_n=t_n, y_ML=y_ML, title=title,
                                 xlabel=xlabel, ylabel=ylabel,
                                 actual=actual, title_samples=title_samples)
-        if f_save is not None:
-            name, ext = splitext(f_save)
-            name_i = name + f"_{i}"
-            f_i = name_i + ext
-            save_figure(fig, f_save=f_i)
+        save_figure_i(fig, f_save, i)
 
 
 def plot_pdf(ax, rv,
@@ -132,7 +136,7 @@ def plot_posterior_train_i(ax: Axes, m_prior, var_prior,
         ax.legend(loc='upper left')
     ax.set_xlabel("parameter 1")
     ax.set_ylabel("parameter 2")
-    ax.set_title(f"Posterior Distribution of Training")
+    ax.set_title("Posterior Distribution of Training")
 
 
 def plot_posterior_train_iter(m_prior, var_prior,
@@ -143,15 +147,12 @@ def plot_posterior_train_iter(m_prior, var_prior,
         plot_posterior_train_i(ax, m_prior, var_prior, i,
                                bounds=bounds, res=res,
                                m_actual=m_actual)
-        if f_save is not None:
-            name, ext = splitext(f_save)
-            name_i = name + f"_{i}"
-            f_i = name_i + ext
-            save_figure(fig, f_save=f_i)
+        save_figure_i(fig, f_save, i)
 
 
-def plot_acq_train(ax: Axes, x, acq):
+def plot_acq_train_i(ax: Axes, x, acq):
     ax.plot(x, acq)
+    ax.ticklabel_format(axis='y', style='sci', scilimits=(0, 0))
     ax.set_xlabel("$x$")
     ax.set_ylabel("$a$")
     ax.set_title("Acquisition Function of Training")
@@ -161,7 +162,7 @@ def plot_acq_train_iter(x, acq_l):
     for i in range(len(acq_l)):
         plt.figure()
         ax = plt.gca()
-        plot_acq_train(ax, x, acq_l[i])
+        plot_acq_train_i(ax, x, acq_l[i])
 
 
 def plot_predictive_acq_train(x, m_predictive, sigma_sq_predictive,
@@ -171,15 +172,14 @@ def plot_predictive_acq_train(x, m_predictive, sigma_sq_predictive,
                               xlabel="$x$", ylabel="$y$",
                               actual=True, title_samples=False):
     f, (a0, a1) = plt.subplots(2, 1, gridspec_kw={'height_ratios': [3, 1]},
-                               figsize=(8, 6))
+                               figsize=(8, 6), layout='constrained')
     plot_predictive_train(a0, x, m_predictive,
                           sigma_sq_predictive,
                           y=y,
                           x_n=x_n, pts_train=pts_train, y_ML=y_ML,
                           title=title, xlabel=xlabel, ylabel=ylabel,
                           actual=actual, title_samples=title_samples)
-    plot_acq_train(a1, x, acq)
-    f.tight_layout()
+    plot_acq_train_i(a1, x, acq)
 
 
 def plot_predictive_acq_train_i(nonlin_f_N, x, beta, m_prior,
@@ -189,15 +189,20 @@ def plot_predictive_acq_train_i(nonlin_f_N, x, beta, m_prior,
                                 y=None,
                                 x_n=None, t_n=None, y_ML=None, title=True,
                                 xlabel="$x$", ylabel="$y$",
-                                actual=True, title_samples=False):
-    f, (a0, a1) = plt.subplots(2, 1, gridspec_kw={'height_ratios': [3, 1]},
-                               figsize=(8, 6))
+                                actual=True, title_samples=False,
+                                figsize=(8., 6.), f_save=None):
+    if figsize is not None:
+        f, (a0, a1) = plt.subplots(2, 1, gridspec_kw={'height_ratios': [3, 1]},
+                                   figsize=figsize, layout='constrained')
+    else:
+        f, (a0, a1) = plt.subplots(2, 1, gridspec_kw={'height_ratios': [3, 1]},
+                                   layout='constrained')
     plot_predictive_train_i(a0, nonlin_f_N, x, beta, m_prior, var_prior_l, i,
                             y=y, x_n=x_n, t_n=t_n, y_ML=y_ML, title=title,
                             xlabel=xlabel, ylabel=ylabel, actual=actual,
                             title_samples=title_samples)
-    plot_acq_train(a1, x, acq_l[i])
-    f.tight_layout()
+    plot_acq_train_i(a1, x, acq_l[i])
+    save_figure_i(f, f_save, i)
 
 
 def plot_predictive_acq_train_iter(nonlin_f, x, beta, m_prior,
@@ -206,7 +211,9 @@ def plot_predictive_acq_train_iter(nonlin_f, x, beta, m_prior,
                                    y=None,
                                    x_n=None, t_n=None, y_ML=None, title=True,
                                    xlabel="$x$", ylabel="$y$",
-                                   actual=True, title_samples=False):
+                                   figsize=(8., 6.),
+                                   actual=True, title_samples=False,
+                                   f_save=None):
     nonlin_f_N = get_nonlin_f_x_j(nonlin_f, x)
     for i in range(len(m_prior)):
         plot_predictive_acq_train_i(nonlin_f_N, x, beta, m_prior,
@@ -216,7 +223,9 @@ def plot_predictive_acq_train_iter(nonlin_f, x, beta, m_prior,
                                     y=y,
                                     x_n=x_n, t_n=t_n, y_ML=y_ML, title=title,
                                     xlabel=xlabel, ylabel=ylabel,
-                                    actual=actual, title_samples=title_samples)
+                                    figsize=figsize,
+                                    actual=actual, title_samples=title_samples,
+                                    f_save=f_save)
 
 
 def plot_w_rmse(w_act, m_N_l=None, w_ML_l=None, x_n=None):
@@ -463,8 +472,7 @@ def plot_spectrum_series_fit_sort(x_spect, y_spect, x_domain, w_l, fun,
 
 def plot_spectrum_quad(sample_series, t_series, barrier_fit, barrier_stddev_ML,
                        f_save=None):
-    plt.figure(figsize=(30, 5))
-    plt.tight_layout()
+    plt.figure(figsize=(30, 5), layout='constrained')
     plt.rcParams.update({
         "text.usetex": False,
         "font.family": "sans-serif",
