@@ -6,10 +6,10 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ..util.active_parameter_fit_jax_lib import get_nonlin_f_x_j, \
-    acq_f_sigma_sq_predictive_j, acq_f_rp_j, \
-    acq_f_ei_j, \
+    repulse_acq_j, update_repulse_j, \
     init_arr_j, init_arr_rp_j, init_arr_ei_j, \
-    posterior_update_j
+    posterior_update_j, get_x_next_j, \
+    acq_f_sigma_sq_predictive_j, acq_f_ei_j
 from prisma.file import save_np_val
 from prisma.plot import plot_predictive_train_iter, \
     plot_acq_train_iter, plot_predictive_acq_train_iter, plot_w_rmse, \
@@ -23,6 +23,10 @@ class AbstractActiveParameterFit(ABC):
                  t_sampler: AbstractDomainSampler,
                  beta: float, m_0: ArrayLike, S_0: ArrayLike,
                  sample_ct: int):
+        self.repulse = False
+        self.magnitude_rp = None
+        self.scale_rp = None
+        self.rp_jnp = None
         # TODO: initialize all jit argument vars as jnp
         self.nonlin_f_j = nonlin_f_j
         self.acq_domain = acq_domain
@@ -41,7 +45,8 @@ class AbstractActiveParameterFit(ABC):
 
     def fit(self):
         for i in range(self.sample_ct):
-            x_next, acq_val_next = self._acquisition_f(i)
+            acq_val_next = self._acquisition_f(i)
+            x_next, acq_val_next = self._repulse_acq(acq_val_next)
             t_next = self.t_sampler.sample(x_next)
             self.x_n_jnp, self.t_n_jnp, self.acq_val_jnp, \
                 self.phi_n_jnp, self.m_prior_jnp, self.var_prior_jnp \
@@ -55,9 +60,34 @@ class AbstractActiveParameterFit(ABC):
         self.t_sampler.reset()
         self.fit()
 
+    def enable_repulse(self, magnitude_rp: float, scale_rp: float):
+        self.magnitude_rp = magnitude_rp
+        self.scale_rp = scale_rp
+        if self.rp_jnp is None:
+            self.rp_jnp = init_arr_rp_j(self.acq_domain_len)
+        self.repulse = True
+
+    def disable_repulse(self):
+        self.magnitude_rp = None
+        self.scale_rp = None
+        self.repulse = False
+
+    def _repulse_acq(self, acq_val_next):
+        if self.repulse:
+            acq_val_next_rp = repulse_acq_j(acq_val_next, self.rp_jnp)
+            x_next = get_x_next_j(acq_val_next_rp, self.acq_domain)
+            self.rp_jnp = update_repulse_j(x_next,
+                                           self.rp_jnp, self.acq_domain,
+                                           self.magnitude_rp, self.scale_rp)
+            return x_next, acq_val_next_rp
+        else:
+            x_next = get_x_next_j(acq_val_next, self.acq_domain)
+            return x_next, acq_val_next
+
     def _append_final_acq_val(self):
         i_final = self.sample_ct + 1
-        x_next, acq_val_next = self._acquisition_f(i_final)
+        acq_val_next = self._acquisition_f(i_final)
+        x_next, acq_val_next = self._repulse_acq(acq_val_next)
         self.acq_val_jnp = jnp.vstack((self.acq_val_jnp, acq_val_next))
 
     def ensure_final_acq_val(self):
@@ -139,7 +169,7 @@ class AbstractActiveParameterFit(ABC):
                              m_N_l=self.m_prior_jnp)
 
     @abstractmethod
-    def _acquisition_f(self, i):
+    def _acquisition_f(self, i: int):
         ...
 
     def _jax_arrs_to_np_arrs(self, *jax_arrs):
@@ -152,38 +182,12 @@ class ActiveParameterFitSigmaSqPred(AbstractActiveParameterFit):
     '''
 
     def _acquisition_f(self, i):
-        x_next, acq = acq_f_sigma_sq_predictive_j(self.nonlin_f_j_N,
-                                                  self.acq_domain,
-                                                  self.beta, i,
-                                                  self.m_prior_jnp,
-                                                  self.var_prior_jnp)
-        return x_next, acq
-
-
-class ActiveParameterFitRP(AbstractActiveParameterFit):
-    '''
-    Normal repulsion
-    '''
-
-    def __init__(self, nonlin_f_j: Wrapped, acq_domain: ArrayLike,
-                 t_sampler: AbstractDomainSampler,
-                 beta: float, m_0: ArrayLike, S_0: ArrayLike,
-                 sample_ct: int,
-                 magnitude_rp: float, scale_rp: float):
-        super().__init__(nonlin_f_j, acq_domain, t_sampler, beta, m_0, S_0,
-                         sample_ct)
-        self.mag_rp = magnitude_rp
-        self.scl_rp = scale_rp
-        self.rp_jnp = init_arr_rp_j(self.acq_domain_len)
-
-    def _acquisition_f(self, i):
-        x_next, acq, rp_next = acq_f_rp_j(self.nonlin_f_j_N, self.acq_domain,
+        acq = acq_f_sigma_sq_predictive_j(self.nonlin_f_j_N,
+                                          self.acq_domain,
                                           self.beta, i,
-                                          self.m_prior_jnp, self.var_prior_jnp,
-                                          self.mag_rp, self.scl_rp,
-                                          self.rp_jnp)
-        self.rp_jnp = rp_next
-        return x_next, acq
+                                          self.m_prior_jnp,
+                                          self.var_prior_jnp)
+        return acq
 
 
 class ActiveParameterFitEI(AbstractActiveParameterFit):
@@ -209,9 +213,9 @@ class ActiveParameterFitEI(AbstractActiveParameterFit):
                                                               range_delta)
 
     def _acquisition_f(self, i):
-        x_next, acq, = acq_f_ei_j(self.nonlin_f_j_N, self.nonlin_f_j,
-                                  self.acq_domain, self.beta, i,
-                                  self.m_prior_jnp, self.var_prior_jnp,
-                                  self.range_delta_jnp, self.m_mask_jnp,
-                                  self.eps_j)
-        return x_next, acq
+        acq = acq_f_ei_j(self.nonlin_f_j_N, self.nonlin_f_j,
+                         self.acq_domain, self.beta, i,
+                         self.m_prior_jnp, self.var_prior_jnp,
+                         self.range_delta_jnp, self.m_mask_jnp,
+                         self.eps_j)
+        return acq

@@ -81,32 +81,34 @@ def get_x_next_j(acq, x):
     return x_next
 
 
+# TODO: remove unused argument from all callers
 @jit
 def acq_f_sigma_sq_predictive_j(nonlin_f_N, acq_domain, beta, i,
                                 m_prior_jnp, var_prior_jnp):
     sigma_sq_predictive \
         = get_sigma_sq_predictive_N_acq_j(nonlin_f_N, m_prior_jnp,
                                           var_prior_jnp, beta, i)
-    x_next = get_x_next_j(sigma_sq_predictive, acq_domain)
-    return x_next, sigma_sq_predictive
+    return sigma_sq_predictive
 
 
 @jit
-def get_rp_es_j(x_next, x, mag_rp, scale_rp):
-    return mag_rp * jax.scipy.stats.norm.pdf(x, x_next, scale_rp)
+def get_rp_es_j(x_next, x, magnitude_rp, scale_rp):
+    return magnitude_rp * jax.scipy.stats.norm.pdf(x, x_next, scale_rp)
 
 
 @jit
-def acq_f_rp_j(nonlin_f_N, acq_domain, beta, i,
-               m_prior_jnp, var_prior_jnp,
-               mag_rp, scale_rp, rp_prev):
-    sigma_sq_predictive \
-            = get_sigma_sq_predictive_N_acq_j(nonlin_f_N, m_prior_jnp,
-                                              var_prior_jnp, beta, i)
-    acq = sigma_sq_predictive - rp_prev
-    x_next = get_x_next_j(acq, acq_domain)
-    rp_next = rp_prev + get_rp_es_j(x_next, acq_domain, mag_rp, scale_rp)
-    return x_next, acq, rp_next
+def repulse_acq_j(acq_val_next, rp_prev):
+    acq_val_next_rp = acq_val_next - rp_prev
+    return acq_val_next_rp
+
+
+@jit
+def update_repulse_j(x_next, rp_prev,
+                     acq_domain, magnitude_rp, scale_rp):
+    rp_next = rp_prev \
+            + get_rp_es_j(x_next, acq_domain,
+                          magnitude_rp, scale_rp)
+    return rp_next
 
 
 @jit
@@ -183,8 +185,7 @@ def acq_f_ei_j(nonlin_f_j_N, nonlin_f_j,
                                           in_axes=(0, 0, 0))
     acq = expected_improvement_j_p_v(acq_domain,
                                      mu_predictive, scale_predictive)
-    x_next = get_x_next_j(acq, acq_domain)
-    return x_next, acq
+    return acq
 
 
 @partial(jit, static_argnames=('param_ct', 'sample_ct', 'acq_domain_len'))
@@ -214,11 +215,7 @@ def init_arr_ei_j(m_mask, range_delta):
     return m_mask_jnp, range_delta_jnp
 
 
-@jit
-def get_rp_next_es_j(x_next, x, rp_prev, mag_rp, scale_rp):
-    return rp_prev + get_rp_es_j(x_next, x, mag_rp, scale_rp)
-
-
+# TODO: @jit
 def get_next_posterior_x_j(t, nonlin_f_j_x, beta,
                            phi, m_prior, var_prior):
     t_lin = get_t_lin_ts_j(nonlin_f_j_x, t,

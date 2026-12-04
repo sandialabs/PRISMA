@@ -1,7 +1,7 @@
 from .active_parameter_fit import ActiveParameterFitSigmaSqPred, \
-    ActiveParameterFitRP, ActiveParameterFitEI, \
+    ActiveParameterFitEI, \
     AbstractActiveParameterFit
 
-__all__ = ['ActiveParameterFitSigmaSqPred', 'ActiveParameterFitRP',
+__all__ = ['ActiveParameterFitSigmaSqPred',
            'ActiveParameterFitEI',
            'AbstractActiveParameterFit']
