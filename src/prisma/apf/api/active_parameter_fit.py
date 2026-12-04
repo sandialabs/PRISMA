@@ -183,7 +183,6 @@ class ActiveParameterFitSigmaSqPred(AbstractActiveParameterFit):
 
     def _acquisition_f(self, i):
         acq = acq_f_sigma_sq_predictive_j(self.nonlin_f_j_N,
-                                          self.acq_domain,
                                           self.beta, i,
                                           self.m_prior_jnp,
                                           self.var_prior_jnp)

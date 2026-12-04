@@ -81,9 +81,8 @@ def get_x_next_j(acq, x):
     return x_next
 
 
-# TODO: remove unused argument from all callers
 @jit
-def acq_f_sigma_sq_predictive_j(nonlin_f_N, acq_domain, beta, i,
+def acq_f_sigma_sq_predictive_j(nonlin_f_N, beta, i,
                                 m_prior_jnp, var_prior_jnp):
     sigma_sq_predictive \
         = get_sigma_sq_predictive_N_acq_j(nonlin_f_N, m_prior_jnp,
@@ -215,7 +214,7 @@ def init_arr_ei_j(m_mask, range_delta):
     return m_mask_jnp, range_delta_jnp
 
 
-# TODO: @jit
+@jit
 def get_next_posterior_x_j(t, nonlin_f_j_x, beta,
                            phi, m_prior, var_prior):
     t_lin = get_t_lin_ts_j(nonlin_f_j_x, t,
