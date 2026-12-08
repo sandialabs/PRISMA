@@ -373,11 +373,11 @@ def draw_spectrum(x_spect, y_spect, ax: plt.Axes,
                   color=None, alpha=.1, legend=None):
     if color is not None:
         scatter = ax.scatter(x_spect, y_spect,
-                                marker='o',
-                                color=color, alpha=alpha)
+                             marker='o',
+                             color=color, alpha=alpha)
     else:
         scatter = ax.scatter(x_spect, y_spect,
-                                marker='o', alpha=alpha)
+                             marker='o', alpha=alpha)
     # if i == 0 and legend is not None:
     scatter.set_label(legend)
 
@@ -395,6 +395,7 @@ def draw_spectrum_series(x_spect, y_spect, ax: plt.Axes,
     for i in range(len(x_spect)):
         draw_spectrum(x_spect[i], y_spect[i], ax,
                       color=color, alpha=alpha, legend=legend)
+
 
 def label_spectrum_series(ax: plt.Axes, xlabel=None, ylabel=None,
                           title=None,
@@ -559,16 +560,18 @@ def plot_ts_compare(x, y_l, labels, xlabel, ylabel, title,
 
 
 def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
-                  display_skip=True, color_list=None, leg_ord=None):
+                  display_skip=True, color_list=None, leg_ord=None,
+                  f_save=None):
     rt1 = ct1 + st1
     plot_ts_compare(sample_ct,
                     [rt0, ct1, st1, rt1],
                     [alg0 + " runtime",
                      alg1 + " compute", alg1 + " sample",
                      alg1 + " runtime"],
-                     xlabel, ylabel, title,
-                     display_skip=display_skip, color_list=color_list, leg_ord=leg_ord,
-                     leg_loc=['center left', 1.04, .5])
+                    xlabel, ylabel, title,
+                    display_skip=display_skip, color_list=color_list,
+                    leg_ord=leg_ord, leg_loc=['center left', 1.04, .5],
+                    f_save=f_save)
 
 
 def plot_perf_std_survey(sample_ct_npa,
@@ -576,10 +579,11 @@ def plot_perf_std_survey(sample_ct_npa,
                          sample_ct_predet_std, samp_dur, sample_ct_max,
                          apf_perf_avg_l,
                          f_save=None):
+    exp_ct = sample_ct_max + 1
     predet_std_run_time \
         = [predet_std_t_avg
            + sample_ct_predet_std
-           * samp_dur] * sample_ct_max
+           * samp_dur] * exp_ct
     apf_sample_time = sample_ct_npa * samp_dur
     plot_perf_std(
         sample_ct_npa,
@@ -593,24 +597,25 @@ def plot_perf_std_survey(sample_ct_npa,
     )
 
 
-def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1, xlabel, ylabel, title,
-                  show_sample_time=True, show_compute_time=True, color_list=None,
-                  f_save=None):
+def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1,
+                  xlabel, ylabel, title,
+                  show_sample_time=True, show_compute_time=True,
+                  color_list=None, f_save=None):
     rt0 = ct0 + st0
     rt1 = ct1 + st1
     if show_sample_time and show_compute_time:
         plot_ts_compare(sample_ct,
                         [ct0, ct1, st0, st1, rt0, rt1],
                         [alg0 + " compute", alg1 + " compute",
-                        alg0 + " sample", alg1 + " sample",
-                        alg0 + " runtime", alg1 + " runtime"],
+                         alg0 + " sample", alg1 + " sample",
+                         alg0 + " runtime", alg1 + " runtime"],
                         xlabel, ylabel, title, color_list=color_list,
                         f_save=f_save)
     elif show_compute_time:
         plot_ts_compare(sample_ct,
                         [ct0, ct1, rt0, rt1],
                         [alg0 + " compute", alg1 + " compute",
-                        alg0 + " runtime", alg1 + " runtime"],
+                         alg0 + " runtime", alg1 + " runtime"],
                         xlabel, ylabel, title, color_list=color_list,
                         leg_loc=['center left', 1.04, .5],
                         f_save=f_save)
@@ -634,10 +639,10 @@ def plot_perf_all_survey(sample_ct_npa,
                   sample_time, sample_time,
                   "predetermined", "PRISMA",
                   "sample count", "time (s)",
-                  f"Runtime Comparison",
+                  "Runtime Comparison",
                   show_sample_time=False,
                   f_save=f_save
-    )
+                  )
 
 
 def plot_h0_error_survey(sample_ct_npa,
