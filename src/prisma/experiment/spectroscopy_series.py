@@ -83,7 +83,7 @@ class AbstractSpectroscopySeries(ABC):
             t = self.t_n_series_np[i]
             if self.x_n_series_np.shape[1] <= p_ct:
                 popt = np.full_like(p0, np.nan)
-                pcov = np.full((len(p0), len(p0)), np.nan)
+                pcov = np.full((p_ct, p_ct), np.nan)
             else:
                 popt, pcov = curve_fit(f_cf, x, t, p0=p0)
             self.popt_np[i] = popt
@@ -143,11 +143,12 @@ class SpectroscopySeriesTap(AbstractNanonisSpectroscopySeries):
         self.x_n_series_np = np.empty((self.series_ct, self.sample_ct))
         self.t_n_series_np = np.empty((self.series_ct, self.sample_ct))
         x_np = np.linspace(self.x0, self.xf, self.sample_ct)
-        for i in range(len(x_np)):
-            x = x_np[i]
-            ch_read = signals_valget(x)
-            self.x_n_series_np[i] = x
-            self.t_n_series_np[i] = ch_read
+        for i in range(self.series_ct):
+            for j in range(self.sample_ct):
+                x = x_np[j]
+                ch_read = signals_valget(x)
+                self.x_n_series_np[i, j] = x
+                self.t_n_series_np[i, j] = ch_read
 
 
 class SpectroscopySeriesPredet(AbstractSpectroscopySeries):
@@ -160,21 +161,27 @@ class SpectroscopySeriesPredet(AbstractSpectroscopySeries):
         self.sampler = sampler
         self.nonlin_f = nonlin_f
         self.sample_ct = sample_ct
+        self.acq_domain_min = acq_domain_min
+        self.acq_domain_max = acq_domain_max
         self.x_n_series_np = np.empty((self.series_ct, self.sample_ct))
         self.t_n_series_np = np.empty((self.series_ct, self.sample_ct))
-        for i in range(self.series_ct):
-            self.x_n_series_np[i] = np.linspace(acq_domain_min, acq_domain_max, self.sample_ct)
 
     def run(self):
         for i in range(self.series_ct):
+            self.x_n_series_np[i] \
+                = np.linspace(self.acq_domain_min, self.acq_domain_max, self.sample_ct)
             for j in range(self.sample_ct):
                 self.t_n_series_np[i] = self.sampler.sample(self.x_n_series_np[i, j])
 
     def run_perf(self):
         for i in range(self.series_ct):
             pc_st = perf_counter()
+            self.x_n_series_np[i] \
+                = np.linspace(self.acq_domain_min, self.acq_domain_max,
+                              self.sample_ct)
             for j in range(self.sample_ct):
-                self.t_n_series_np[i] = self.sampler.sample(self.x_n_series_np[i, j])
+                t_samp = self.sampler.sample(self.x_n_series_np[i, j])
+                self.t_n_series_np[i, j] = t_samp
             pc_ed = perf_counter()
             pc_t = pc_ed - pc_st
             self.perf_np[i] = pc_t

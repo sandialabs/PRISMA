@@ -507,19 +507,21 @@ def plot_spectrum_quad(sample_series, t_series, barrier_fit, barrier_stddev_ML,
                      title="Confidences",
                      label_font_size=30, title_font_size=30)
     if f_save is not None:
-        plt.savefig(f_save, bbox_inches='tight')
+        plt.savefig(f_save, bbox_inches='tight')  # TODO: constrained layout
 
 
 def plot_ts_compare(x, y_l, labels, xlabel, ylabel, title,
-                    iter_skip=None, stddev_map=None, leg_loc=None,
-                    display_skip=True, color_list=None, leg_ord=None):
+                    iter_skip=None, iter_skip_title=False,
+                    stddev_map=None, leg_loc=None,
+                    display_skip=True, color_list=None, leg_ord=None,
+                    f_save=None):
     stddev_z = 0
     if iter_skip:
         x = x[iter_skip:]
         y_l = [y[iter_skip:] for y in y_l]
         if stddev_map is not None:
             stddev_map = {k: v[iter_skip:] for k, v in stddev_map.items()}
-        if display_skip and title:
+        if display_skip and iter_skip_title:
             title = title + f" (Skip First {iter_skip})"
     plt.show()
     for i in range(len(y_l)):
@@ -552,6 +554,8 @@ def plot_ts_compare(x, y_l, labels, xlabel, ylabel, title,
     plt.ylabel(ylabel)
     if title:
         plt.title(title)
+    if f_save is not None:
+        plt.savefig(f_save)
 
 
 def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
@@ -563,13 +567,15 @@ def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
                      alg1 + " compute", alg1 + " sample",
                      alg1 + " runtime"],
                      xlabel, ylabel, title,
-                     display_skip=display_skip, color_list=color_list, leg_ord=leg_ord)
+                     display_skip=display_skip, color_list=color_list, leg_ord=leg_ord,
+                     leg_loc=['center left', 1.04, .5])
 
 
 def plot_perf_std_survey(sample_ct_npa,
                          predet_std_t_avg,
                          sample_ct_predet_std, samp_dur, sample_ct_max,
-                         apf_perf_avg_l):
+                         apf_perf_avg_l,
+                         f_save=None):
     predet_std_run_time \
         = [predet_std_t_avg
            + sample_ct_predet_std
@@ -582,12 +588,14 @@ def plot_perf_std_survey(sample_ct_npa,
         apf_sample_time,
         "predetermined", "PRISMA",
         "PRISMA sample count", "time (s)",
-        f"PRISMA Runtime Comparison to Predetermined with {sample_ct_predet_std} Samples"
+        f"PRISMA vs {sample_ct_predet_std} Predetermined Samples",
+        f_save=f_save
     )
 
 
 def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1, xlabel, ylabel, title,
-                  show_sample_time=True, show_compute_time=True, color_list=None):
+                  show_sample_time=True, show_compute_time=True, color_list=None,
+                  f_save=None):
     rt0 = ct0 + st0
     rt1 = ct1 + st1
     if show_sample_time and show_compute_time:
@@ -596,24 +604,29 @@ def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1, xlabel, ylabel, tit
                         [alg0 + " compute", alg1 + " compute",
                         alg0 + " sample", alg1 + " sample",
                         alg0 + " runtime", alg1 + " runtime"],
-                        xlabel, ylabel, title, color_list=color_list)
+                        xlabel, ylabel, title, color_list=color_list,
+                        f_save=f_save)
     elif show_compute_time:
         plot_ts_compare(sample_ct,
                         [ct0, ct1, rt0, rt1],
                         [alg0 + " compute", alg1 + " compute",
                         alg0 + " runtime", alg1 + " runtime"],
-                        xlabel, ylabel, title, color_list=color_list)
+                        xlabel, ylabel, title, color_list=color_list,
+                        leg_loc=['center left', 1.04, .5],
+                        f_save=f_save)
     else:
         plot_ts_compare(sample_ct,
                         [ct0, ct1],
                         [alg0 + " compute", alg1 + " compute"],
-                        xlabel, ylabel, title, color_list=color_list)
+                        xlabel, ylabel, title, color_list=color_list,
+                        f_save=f_save)
 
 
 def plot_perf_all_survey(sample_ct_npa,
                          predet_perf_avg_l,
                          apf_perf_avg_l,
-                         samp_dur,):
+                         samp_dur,
+                         f_save=None):
     sample_time = sample_ct_npa * samp_dur
     plot_perf_all(sample_ct_npa,
                   predet_perf_avg_l,
@@ -621,24 +634,53 @@ def plot_perf_all_survey(sample_ct_npa,
                   sample_time, sample_time,
                   "predetermined", "PRISMA",
                   "sample count", "time (s)",
-                  f"Runtime Comparison as a Function of Sample Count"
+                  f"Runtime Comparison",
+                  show_sample_time=False,
+                  f_save=f_save
     )
 
 
 def plot_h0_error_survey(sample_ct_npa,
-                         predet_h0_err_abs_avg_l,
-                         predet_h0_err_abs_stddev_l,
-                         apf_h0_err_abs_avg_l,
-                         apf_h0_err_abs_stddev_l,
-                         iter_skip=None):
+                         survey_predet,
+                         survey_apf,
+                         iter_skip=None,
+                         f_save=None):
+    predet_h0_err_abs_avg = survey_predet.popt_error_abs_avg[:, 1]
+    predet_h0_err_abs_stddev = survey_predet.popt_error_abs_stddev[:, 1]
+    apf_h0_err_abs_avg = survey_apf.m_error_abs_avg[:, 1]
+    apf_h0_err_abs_stddev = survey_apf.m_error_abs_stddev[:, 1]
     plot_ts_compare(
         sample_ct_npa,
-        [predet_h0_err_abs_avg_l,
-         apf_h0_err_abs_avg_l],
+        [predet_h0_err_abs_avg,
+         apf_h0_err_abs_avg],
         ["predetermined", "PRISMA"],
-        "sample count", "$H_0$ error",
-        "$h_0$ Error Magnitude Comparison as a Function of Sample Count",
-        stddev_map={0: predet_h0_err_abs_stddev_l,
-                    1: apf_h0_err_abs_stddev_l},
-        iter_skip=iter_skip
+        "sample count", "$h_0$ error",
+        "$h_0$ Error Magnitude Comparison",
+        stddev_map={0: predet_h0_err_abs_stddev,
+                    1: apf_h0_err_abs_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_h0_stddev_survey(sample_ct_npa,
+                          survey_predet,
+                          survey_apf,
+                          iter_skip=None,
+                          f_save=None):
+    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
+    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
+    apf_h0_stddev_avg = survey_apf.m_stddev_ML_avg[:, 1, 1]
+    apf_h0_stddev_stddev = survey_apf.m_stddev_ML_stddev[:, 1, 1]
+    plot_ts_compare(
+        sample_ct_npa,
+        [predet_h0_stddev_avg,
+         apf_h0_stddev_avg],
+        ["predetermined", "PRISMA"],
+        "sample count", r"$h_0$ confidence (1$\sigma$)",
+        "$h_0$ Confidence Interval Comparison",
+        stddev_map={0: predet_h0_stddev_stddev,
+                    1: apf_h0_stddev_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
     )

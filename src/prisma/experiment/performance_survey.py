@@ -6,6 +6,7 @@ from scipy.stats import norm
 from prisma.experiment.spectroscopy_series \
     import SpectroscopySeriesPredet, SpectroscopySeriesSSPRP,\
         get_series_avg, get_series_stddev
+from prisma.nlr import get_ML_cov_sp
 from prisma.samplers.pseudorandom.noise import RandomNoiseSampler
 from prisma.samplers.pseudorandom.function import \
     PrecomputedNoiseVectorizedJAXFunctionDomainSampler
@@ -22,6 +23,7 @@ class AbstractSurvey(ABC):
         self.nonlin_f_j = nonlin_f_j
         self.nonlin_f_cf = nonlin_f_cf
         self.p0 = p0
+        self.p_ct = len(p0)
         self.series_l = None
         self.exp_ct = None
 
@@ -50,12 +52,17 @@ class AbstractSurvey(ABC):
                               for i in range(self.exp_ct)
         ]
 
-    def get_attr_survey_npa(self, attrname):
+    def get_attr_survey_l(self, attrname):
         attr_l = [
             getattr(self.series_l[i], attrname)
             for i in range(self.exp_ct)
         ]
+        return attr_l
+
+    def get_attr_survey_npa(self, attrname):
+        attr_l = self.get_attr_survey_l(attrname)
         attr_npa = np.stack(attr_l)
+        return attr_npa
 
 
 class AbstractSampleSurvey(AbstractSurvey):
@@ -64,15 +71,15 @@ class AbstractSampleSurvey(AbstractSurvey):
                  nonlin_f_cf, p0):
         super().__init__(series_ct, nonlin_f_j, nonlin_f_cf, p0)
         self.w_actual = w_actual
-        self.nonlin_f_w = partial(nonlin_f_j, w=w_actual)
+        self.nonlin_f_j_w = partial(nonlin_f_j, w=w_actual)
         t_noise_rv = norm(scale=sigma_f)
         t_noise_sampler = RandomNoiseSampler(t_noise_rv)
-        self.t_noise_np = np.array(t_noise_sampler.sample(series_ct * sample_ct_max))
-        self.sample_ct_npa = np.array([i for i in range(sample_ct_max)])
-        self.exp_ct = sample_ct_max
+        self.exp_ct = sample_ct_max + 1
+        self.t_noise_np = np.array(t_noise_sampler.sample(series_ct * self.exp_ct))
+        self.sample_ct_npa = np.array([i for i in range(self.exp_ct)])
 
     def _get_sampler(self):
-        t_sampler = PrecomputedNoiseVectorizedJAXFunctionDomainSampler(self.nonlin_f_w, self.t_noise_np)
+        t_sampler = PrecomputedNoiseVectorizedJAXFunctionDomainSampler(self.nonlin_f_j_w, self.t_noise_np)
         return t_sampler
 
     def get_stats(self):
@@ -88,6 +95,10 @@ class AbstractSampleSurvey(AbstractSurvey):
         popt_error_abs = np.abs(popt_error)
         self.popt_error_abs_avg = np.mean(popt_error_abs, axis=1)
         self.popt_error_abs_stddev = np.std(popt_error_abs, axis=1)
+        pcov = self.get_attr_survey_npa('pcov_np')
+        pcov_stddev = np.sqrt(pcov)
+        self.pcov_stddev_avg = np.mean(pcov_stddev, axis=1)
+        self.pcov_stddev_stddev = np.std(pcov_stddev, axis=1)
 
 
 class AbstractParameterSurvey(AbstractSurvey):
@@ -107,7 +118,7 @@ class SampleSurveyNLR(AbstractSampleSurvey):
                              nonlin_f_cf, p0)
 
             self.series_l = []
-            for i in range(sample_ct_max):
+            for i in range(self.exp_ct):
 
                 t_sampler = self._get_sampler()
                 self.series_l.append(
@@ -124,13 +135,12 @@ class AbstractSampleSurveyAPF(AbstractSampleSurvey):
     #     ...
 
     def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
-                 nonlin_f_j,
-                 nonlin_f_cf,
+                 nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                  acq_domain, beta, m_0, S_0):
         super().__init__(series_ct, sample_ct_max, w_actual, sigma_f,
-                         nonlin_f_j,
-                         nonlin_f_cf, m_0)
+                         nonlin_f_j, nonlin_f_cf, m_0)
         self.series_init_l = None
+        self.nonlin_f_w = nonlin_f_w
         self.acq_domain = acq_domain
         self.beta = beta
         self.m_0 = m_0
@@ -142,8 +152,11 @@ class AbstractSampleSurveyAPF(AbstractSampleSurvey):
 
     def get_stats(self):
         super().get_stats()
-        m_prior = self.get_attr_survey_npa('m_prior_series_np')
-        m_best = m_prior[:, :, -1, :]
+        for series in self.series_l:
+            series.init_spectroscopy_series_np()
+        m_prior_l = self.get_attr_survey_l('m_prior_series_np')
+        m_best_l = [m_prior[:, -1] for m_prior in m_prior_l]
+        m_best = np.stack(m_best_l)
         self.m_best_avg = np.mean(m_best, axis=1)
         self.m_best_stddev = np.std(m_best, axis=1)
         m_error = m_best - self.w_actual
@@ -152,24 +165,38 @@ class AbstractSampleSurveyAPF(AbstractSampleSurvey):
         m_error_abs = np.abs(m_error)
         self.m_error_abs_avg = np.mean(m_error_abs, axis=1)
         self.m_error_abs_stddev = np.std(m_error_abs, axis=1)
+        m_cov_ML = np.empty((self.exp_ct, self.series_ct, self.p_ct, self.p_ct))
+        for i, series in enumerate(self.series_l):
+            for j in range(self.series_ct):
+                if len(series.x_n_series_np[j]) < 1:
+                    m_cov_ML[i, j] = np.full((self.p_ct, self.p_ct), np.nan)
+                else:
+                    m_cov_ML[i, j] \
+                        = get_ML_cov_sp(self.nonlin_f_w,
+                                        series.x_n_series_np[j],
+                                        m_best[i, j],
+                                        t_n=series.t_n_series_np[j],
+                                        absolute_sigma=False)
+        m_stddev_ML = np.sqrt(m_cov_ML)
+        self.m_stddev_ML_avg = np.mean(m_stddev_ML, axis=1)
+        self.m_stddev_ML_stddev = np.std(m_stddev_ML, axis=1)
 
 class SampleSurveyAPFSSPRP(AbstractSampleSurveyAPF):
 
     def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
-                 nonlin_f_j,
-                 nonlin_f_cf,
+                 nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                  acq_domain, beta, m_0, S_0,
                  magnitude_rp, scale_rp):
 
-        super().__init__(series_ct, sample_ct_max, w_actual, sigma_f, nonlin_f_j,
-                         nonlin_f_cf,
+        super().__init__(series_ct, sample_ct_max, w_actual, sigma_f,
+                         nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                          acq_domain, beta, m_0, S_0)
         self.magnitude_rp = magnitude_rp
         self.scale_rp = scale_rp
 
         self.series_init_l = []
         self.series_l = []
-        for i in range(sample_ct_max):
+        for i in range(self.exp_ct):
             series_init = self._get_series(1, i)
             self.series_init_l.append(series_init)
             series = self._get_series(series_ct, i)
@@ -190,93 +217,3 @@ class ParameterSurveyAPFSSPRP(AbstractSampleSurveyAPF):
 
     def __init__(self):
         pass
-
-
-# def init_exp_t_f_sampler_ps(exp_ct, beem_approx_f_js_gt, exp_sc_t_noise_sample_npa):
-#     exp_sc_t_f_sampler_l = []
-#     for i in range(exp_ct):
-#         exp_sc_t_f_sampler_l.append(PrecomputedNoiseVectorizedFunctionDomainSampler(beem_approx_f_js_gt,
-#                                                                exp_sc_t_noise_sample_npa[i]))
-#     return exp_sc_t_f_sampler_l
-
-
-# def bnlr_js_ps_sequential(beem_approx_f_js, beem_approx_f,
-#                           sample_ct_max, sample_ct_npa, exp_ct,
-#                           x_bnlr,exp_sc_t_f_sampler_l, beta, m_0_bnlr, S_0_bnlr):
-#     x_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     t_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     phi_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     # sample_ct_max x exp_ct x [sample_ct_max + 1] x (M)
-#     m_prior_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     # sample_ct_max x exp_ct x [sample_ct_max + 1] x (M x M)
-#     var_prior_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     var_max_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     pc_d_bnlr_exp = np.empty((sample_ct_max, exp_ct)) # sample_ct_max x exp_ct
-#     for exp_i in range(exp_ct):
-#         for sc_j in range(sample_ct_max):
-#             sample_ct = sample_ct_npa[sc_j]
-#             # if first experiment for given sample ct
-#             # dry run to avoid performance tracking compilation
-#             if exp_i == 0:
-#                 x_n_np, t_n_np, phi_n_np, m_prior_np, var_prior_np, var_max_np \
-#                     = bnlr_js_pcr(beem_approx_f_js, x_bnlr, exp_sc_t_f_sampler_l[exp_i],
-#                                   beta, m_0_bnlr, S_0_bnlr, sample_ct)
-#             pc_st = perf_counter()
-#             x_n_np, t_n_np, phi_n_np, m_prior_np, var_prior_np, var_max_np \
-#                 = bnlr_js_pcr(beem_approx_f_js, x_bnlr, exp_sc_t_f_sampler_l[exp_i],
-#                               beta, m_0_bnlr, S_0_bnlr, sample_ct)
-#             pc_ed = perf_counter()
-#             pc_d_js = pc_ed - pc_st
-#             x_n_np_exp[sc_j, exp_i] = x_n_np
-#             t_n_np_exp[sc_j, exp_i] = t_n_np
-#             phi_n_np_exp[sc_j, exp_i] = phi_n_np
-#             m_prior_np_exp[sc_j, exp_i] = m_prior_np
-#             var_prior_np_exp[sc_j, exp_i] = var_prior_np
-#             var_max_np_exp[sc_j, exp_i] = var_max_np
-#             pc_d_bnlr_exp[sc_j, exp_i] = pc_d_js
-#     return x_n_np_exp, t_n_np_exp, phi_n_np_exp, \
-#         m_prior_np_exp, var_prior_np_exp, var_max_np_exp, pc_d_bnlr_exp
-
-
-# def bnlr_rp_js_ps_sequential(beem_approx_f_js, beem_approx_f,
-#                              sample_ct_max, sample_ct_npa, exp_ct,
-#                              x_bnlr,exp_sc_t_f_sampler_l, beta, m_0_bnlr, S_0_bnlr,
-#                              magnitude_rp, scale_rp):
-#     x_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     t_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     phi_n_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     # sample_ct_max x exp_ct x [sample_ct_max + 1] x (M)
-#     m_prior_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     # sample_ct_max x exp_ct x [sample_ct_max + 1] x (M x M)
-#     var_prior_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     var_max_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     pc_d_bnlr_exp = np.empty((sample_ct_max, exp_ct)) # sample_ct_max x exp_ct
-#     rp_np_exp = np.empty((sample_ct_max, exp_ct), dtype=object)
-#     for exp_i in range(exp_ct):
-#         for sc_j in range(sample_ct_max):
-#             sample_ct = sample_ct_npa[sc_j]
-#             # if first experiment for given sample ct
-#             # dry run to avoid performance tracking compilation
-#             if exp_i == 0:
-#                 x_n_np, t_n_np, phi_n_np, m_prior_np, var_prior_np, var_max_np, rp_np \
-#                     = bnlr_rp_js_pcr(beem_approx_f_js, x_bnlr, exp_sc_t_f_sampler_l[exp_i],
-#                                      beta, m_0_bnlr, S_0_bnlr, sample_ct,
-#                                      magnitude_rp, scale_rp)
-#             pc_st = perf_counter()
-#             x_n_np, t_n_np, phi_n_np, m_prior_np, var_prior_np, var_max_np, rp_np \
-#                 = bnlr_rp_js_pcr(beem_approx_f_js, x_bnlr, exp_sc_t_f_sampler_l[exp_i],
-#                                  beta, m_0_bnlr, S_0_bnlr, sample_ct,
-#                                  magnitude_rp, scale_rp)
-#             pc_ed = perf_counter()
-#             pc_d_js = pc_ed - pc_st
-#             x_n_np_exp[sc_j, exp_i] = x_n_np
-#             t_n_np_exp[sc_j, exp_i] = t_n_np
-#             phi_n_np_exp[sc_j, exp_i] = phi_n_np
-#             m_prior_np_exp[sc_j, exp_i] = m_prior_np
-#             var_prior_np_exp[sc_j, exp_i] = var_prior_np
-#             var_max_np_exp[sc_j, exp_i] = var_max_np
-#             pc_d_bnlr_exp[sc_j, exp_i] = pc_d_js
-#             rp_np_exp[sc_j, exp_i] = rp_np
-#     return x_n_np_exp, t_n_np_exp, phi_n_np_exp, \
-#         m_prior_np_exp, var_prior_np_exp, var_max_np_exp, pc_d_bnlr_exp, \
-#         rp_np_exp
