@@ -5,9 +5,10 @@ from nanonis_spm import Nanonis
 import numpy as np
 from numpy.typing import ArrayLike
 from scipy.optimize import curve_fit
+from time import perf_counter
 
 from prisma.apf.api import ActiveParameterFitSigmaSqPred, \
-    ActiveParameterFitRP, AbstractActiveParameterFit
+    AbstractActiveParameterFit
 from prisma.experiment import bias_spectr, cfg_bias_spectr, signals_valget
 from prisma.file import save_np_val
 from prisma.plot.plot_lib import plot_spectrum_series_sort, \
@@ -15,21 +16,26 @@ from prisma.plot.plot_lib import plot_spectrum_series_sort, \
 from prisma.samplers.abstract import AbstractDomainSampler
 
 
+def get_series_avg(series_np):
+    return np.mean(series_np, axis=0)
+
+
+def get_series_stddev(series_np):
+    return np.std(series_np, axis=0)
+
+
 class AbstractSpectroscopySeries(ABC):
 
-    @property
-    @abstractmethod
-    def series_ct(self) -> int:
-        ...
+    # @property
+    # @abstractmethod
+    # def sample_ct(self) -> int:
+    #     ...
 
-    @property
-    @abstractmethod
-    def sample_ct(self) -> int:
-        ...
-
-    def __init__(self):
+    def __init__(self, series_ct):
         self.x_n_series_np = self.t_n_series_np = self.popt_np \
-            = self.pcov_np = self.sigma_np = None
+            = self.pcov_np = self.sigma_np = self.sample_ct = None
+        self.series_ct = series_ct
+        self.perf_np = np.zeros(self.series_ct)
 
     def plot_spectrum_i(self, i,
                         f_cf=None,
@@ -75,7 +81,11 @@ class AbstractSpectroscopySeries(ABC):
         for i in range(self.series_ct):
             x = self.x_n_series_np[i]
             t = self.t_n_series_np[i]
-            popt, pcov = curve_fit(f_cf, x, t, p0=p0)
+            if self.x_n_series_np.shape[1] <= p_ct:
+                popt = np.full_like(p0, np.nan)
+                pcov = np.full((len(p0), len(p0)), np.nan)
+            else:
+                popt, pcov = curve_fit(f_cf, x, t, p0=p0)
             self.popt_np[i] = popt
             self.pcov_np[i] = pcov
             sigma = np.abs(f_cf(x, *popt) - t)
@@ -99,15 +109,17 @@ class AbstractSpectroscopySeries(ABC):
     def run(self):
         ...
 
+    def run_perf(self):
+        ...
+
 
 class AbstractNanonisSpectroscopySeries(AbstractSpectroscopySeries):
 
     def __init__(self, ni: Nanonis,
                  series_ct: int, sample_ct: int,
                  x0: float, xf: float):
-        super().__init__()
+        super().__init__(series_ct)
         self.ni = ni
-        self.series_ct = series_ct
         self.sample_ct = sample_ct
         self.x0 = x0
         self.xf = xf
@@ -138,16 +150,45 @@ class SpectroscopySeriesTap(AbstractNanonisSpectroscopySeries):
             self.t_n_series_np[i] = ch_read
 
 
+class SpectroscopySeriesPredet(AbstractSpectroscopySeries):
+
+    def __init__(self, sampler: AbstractDomainSampler,
+                 series_ct: int, nonlin_f: Wrapped,
+                 sample_ct: int,
+                 acq_domain_min: float, acq_domain_max: float):
+        super().__init__(series_ct)
+        self.sampler = sampler
+        self.nonlin_f = nonlin_f
+        self.sample_ct = sample_ct
+        self.x_n_series_np = np.empty((self.series_ct, self.sample_ct))
+        self.t_n_series_np = np.empty((self.series_ct, self.sample_ct))
+        for i in range(self.series_ct):
+            self.x_n_series_np[i] = np.linspace(acq_domain_min, acq_domain_max, self.sample_ct)
+
+    def run(self):
+        for i in range(self.series_ct):
+            for j in range(self.sample_ct):
+                self.t_n_series_np[i] = self.sampler.sample(self.x_n_series_np[i, j])
+
+    def run_perf(self):
+        for i in range(self.series_ct):
+            pc_st = perf_counter()
+            for j in range(self.sample_ct):
+                self.t_n_series_np[i] = self.sampler.sample(self.x_n_series_np[i, j])
+            pc_ed = perf_counter()
+            pc_t = pc_ed - pc_st
+            self.perf_np[i] = pc_t
+
+
 class AbstractAPFSpectroscopySeries(AbstractSpectroscopySeries):
 
-    def __init__(self, nanonis_sampler: AbstractDomainSampler,
+    def __init__(self, sampler: AbstractDomainSampler,
                  series_ct: int, nonlin_f: Wrapped,
                  acq_domain: ArrayLike, beta: float,
                  m_0: ArrayLike, S_0: ArrayLike,
                  sample_ct: int):
-        super().__init__()
-        self.nanonis_sampler = nanonis_sampler
-        self.series_ct = series_ct
+        super().__init__(series_ct)
+        self.sampler = sampler
         self.nonlin_f = nonlin_f
         self.acq_domain = acq_domain
         self.beta = beta
@@ -196,39 +237,59 @@ class AbstractAPFSpectroscopySeries(AbstractSpectroscopySeries):
         for apf in self.apf_l:
             apf.fit()
 
+    def _fit_apf_l_perf(self):
+        for i, apf in enumerate(self.apf_l):
+            pc_st = perf_counter()
+            apf.fit()
+            pc_ed = perf_counter()
+            pc_t = pc_ed - pc_st
+            self.perf_np[i] = pc_t
+
+    @abstractmethod
+    def _set_apf_l(self):
+        ...
+
+    def run(self):
+        self._set_apf_l()
+        self._fit_apf_l()
+
+    def run_perf(self):
+        self._set_apf_l()
+        self._fit_apf_l_perf()
+
 
 class SpectroscopySeriesSSP(AbstractAPFSpectroscopySeries):
 
-    def run(self):
-        self.apf_l = [
+    def _set_apf_l(self):
+        self.apf_l =  [
             ActiveParameterFitSigmaSqPred(self.nonlin_f, self.acq_domain,
-                                          self.nanonis_sampler, self.beta,
+                                          self.sampler, self.beta,
                                           self.m_0, self.S_0, self.sample_ct)
             for _ in range(self.series_ct)
         ]
-        self._fit_apf_l()
 
 
-class SpectroscopySeriesRP(AbstractAPFSpectroscopySeries):
+class SpectroscopySeriesSSPRP(AbstractAPFSpectroscopySeries):
 
-    def __init__(self, nanonis_sampler: AbstractDomainSampler,
+    def __init__(self, sampler: AbstractDomainSampler,
                  series_ct: int, nonlin_f: Wrapped,
                  acq_domain: ArrayLike, beta: float,
                  m_0: ArrayLike, S_0: ArrayLike,
                  sample_ct: int,
                  magnitude_rp: float, scale_rp: float):
-        super().__init__(nanonis_sampler, series_ct,
+        super().__init__(sampler, series_ct,
                          nonlin_f, acq_domain, beta,
                          m_0, S_0, sample_ct)
         self.magnitude_rp = magnitude_rp
         self.scale_rp = scale_rp
 
-    def run(self):
-        self.apf_l = [
-            ActiveParameterFitRP(self.nonlin_f, self.acq_domain,
-                                 self.nanonis_sampler, self.beta,
-                                 self.m_0, self.S_0, self.sample_ct,
-                                 self.magnitude_rp, self.scale_rp)
-            for _ in range(self.series_ct)
-        ]
-        self._fit_apf_l()
+    def _set_apf_l(self):
+        self.apf_l = []
+        for _ in range(self.series_ct):
+            apf = ActiveParameterFitSigmaSqPred(
+                self.nonlin_f, self.acq_domain,
+                self.sampler, self.beta,
+                self.m_0, self.S_0, self.sample_ct
+            )
+            apf.enable_repulse(self.magnitude_rp, self.scale_rp)
+            self.apf_l.append(apf)

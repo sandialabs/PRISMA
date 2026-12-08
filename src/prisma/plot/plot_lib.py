@@ -369,20 +369,32 @@ def sort_spectrum_series(x_spect, y_spect):
     return x_spect_sort, y_spect_sort
 
 
+def draw_spectrum(x_spect, y_spect, ax: plt.Axes,
+                  color=None, alpha=.1, legend=None):
+    if color is not None:
+        scatter = ax.scatter(x_spect, y_spect,
+                                marker='o',
+                                color=color, alpha=alpha)
+    else:
+        scatter = ax.scatter(x_spect, y_spect,
+                                marker='o', alpha=alpha)
+    # if i == 0 and legend is not None:
+    scatter.set_label(legend)
+
+
+def plot_spectrum(x_spect, y_spect,
+                  color=None, alpha=.1, legend=None):
+    fig, ax = plt.subplots()
+    draw_spectrum(x_spect, y_spect, ax,
+                  color=color, alpha=alpha, legend=legend)
+
+
 def draw_spectrum_series(x_spect, y_spect, ax: plt.Axes,
                          color=None, alpha=.1,
                          legend=None):
     for i in range(len(x_spect)):
-        if color is not None:
-            scatter = ax.scatter(x_spect[i], y_spect[i],
-                                 marker='o',
-                                 color=color, alpha=alpha)
-        else:
-            scatter = ax.scatter(x_spect[i], y_spect[i],
-                                 marker='o', alpha=alpha)
-        if i == 0 and legend is not None:
-            scatter.set_label(legend)
-
+        draw_spectrum(x_spect[i], y_spect[i], ax,
+                      color=color, alpha=alpha, legend=legend)
 
 def label_spectrum_series(ax: plt.Axes, xlabel=None, ylabel=None,
                           title=None,
@@ -496,3 +508,137 @@ def plot_spectrum_quad(sample_series, t_series, barrier_fit, barrier_stddev_ML,
                      label_font_size=30, title_font_size=30)
     if f_save is not None:
         plt.savefig(f_save, bbox_inches='tight')
+
+
+def plot_ts_compare(x, y_l, labels, xlabel, ylabel, title,
+                    iter_skip=None, stddev_map=None, leg_loc=None,
+                    display_skip=True, color_list=None, leg_ord=None):
+    stddev_z = 0
+    if iter_skip:
+        x = x[iter_skip:]
+        y_l = [y[iter_skip:] for y in y_l]
+        if stddev_map is not None:
+            stddev_map = {k: v[iter_skip:] for k, v in stddev_map.items()}
+        if display_skip and title:
+            title = title + f" (Skip First {iter_skip})"
+    plt.show()
+    for i in range(len(y_l)):
+        if stddev_map is not None:
+            plt.plot(x, y_l[i], label=labels[i], zorder=len(stddev_map)+i)
+        else:
+            if color_list is None:
+                plt.plot(x, y_l[i], label=labels[i])
+            else:
+                plt.plot(x, y_l[i], label=labels[i], color=color_list[i])
+        if stddev_map is not None and i in stddev_map:
+            plt.fill_between(x,
+                             y_l[i] - stddev_map[i],
+                             y_l[i] + stddev_map[i],
+                             color=f'C{i}', zorder=stddev_z, alpha=.2)
+            stddev_z += 1
+    if leg_loc is not None:
+        plt.legend(loc=leg_loc[0], bbox_to_anchor=leg_loc[1:])
+    else:
+        if leg_ord is None:
+            plt.legend()
+        else:
+            handles, labels = plt.gca().get_legend_handles_labels()
+            plt.legend([handles[idx] for idx in leg_ord],
+                       [labels[idx] for idx in leg_ord])
+            # plt.legend([handles[idx] for idx in leg_ord],
+            #            [labels[idx] for idx in leg_ord], loc='upper left')
+    # plt.ylim(top=0.8)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    if title:
+        plt.title(title)
+
+
+def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
+                  display_skip=True, color_list=None, leg_ord=None):
+    rt1 = ct1 + st1
+    plot_ts_compare(sample_ct,
+                    [rt0, ct1, st1, rt1],
+                    [alg0 + " runtime",
+                     alg1 + " compute", alg1 + " sample",
+                     alg1 + " runtime"],
+                     xlabel, ylabel, title,
+                     display_skip=display_skip, color_list=color_list, leg_ord=leg_ord)
+
+
+def plot_perf_std_survey(sample_ct_npa,
+                         predet_std_t_avg,
+                         sample_ct_predet_std, samp_dur, sample_ct_max,
+                         apf_perf_avg_l):
+    predet_std_run_time \
+        = [predet_std_t_avg
+           + sample_ct_predet_std
+           * samp_dur] * sample_ct_max
+    apf_sample_time = sample_ct_npa * samp_dur
+    plot_perf_std(
+        sample_ct_npa,
+        predet_std_run_time,
+        apf_perf_avg_l,
+        apf_sample_time,
+        "predetermined", "PRISMA",
+        "PRISMA sample count", "time (s)",
+        f"PRISMA Runtime Comparison to Predetermined with {sample_ct_predet_std} Samples"
+    )
+
+
+def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1, xlabel, ylabel, title,
+                  show_sample_time=True, show_compute_time=True, color_list=None):
+    rt0 = ct0 + st0
+    rt1 = ct1 + st1
+    if show_sample_time and show_compute_time:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1, st0, st1, rt0, rt1],
+                        [alg0 + " compute", alg1 + " compute",
+                        alg0 + " sample", alg1 + " sample",
+                        alg0 + " runtime", alg1 + " runtime"],
+                        xlabel, ylabel, title, color_list=color_list)
+    elif show_compute_time:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1, rt0, rt1],
+                        [alg0 + " compute", alg1 + " compute",
+                        alg0 + " runtime", alg1 + " runtime"],
+                        xlabel, ylabel, title, color_list=color_list)
+    else:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1],
+                        [alg0 + " compute", alg1 + " compute"],
+                        xlabel, ylabel, title, color_list=color_list)
+
+
+def plot_perf_all_survey(sample_ct_npa,
+                         predet_perf_avg_l,
+                         apf_perf_avg_l,
+                         samp_dur,):
+    sample_time = sample_ct_npa * samp_dur
+    plot_perf_all(sample_ct_npa,
+                  predet_perf_avg_l,
+                  apf_perf_avg_l,
+                  sample_time, sample_time,
+                  "predetermined", "PRISMA",
+                  "sample count", "time (s)",
+                  f"Runtime Comparison as a Function of Sample Count"
+    )
+
+
+def plot_h0_error_survey(sample_ct_npa,
+                         predet_h0_err_abs_avg_l,
+                         predet_h0_err_abs_stddev_l,
+                         apf_h0_err_abs_avg_l,
+                         apf_h0_err_abs_stddev_l,
+                         iter_skip=None):
+    plot_ts_compare(
+        sample_ct_npa,
+        [predet_h0_err_abs_avg_l,
+         apf_h0_err_abs_avg_l],
+        ["predetermined", "PRISMA"],
+        "sample count", "$H_0$ error",
+        "$h_0$ Error Magnitude Comparison as a Function of Sample Count",
+        stddev_map={0: predet_h0_err_abs_stddev_l,
+                    1: apf_h0_err_abs_stddev_l},
+        iter_skip=iter_skip
+    )
