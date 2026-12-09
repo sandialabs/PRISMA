@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC
 from functools import partial
 import numpy as np
 from scipy.stats import norm, multivariate_normal
@@ -185,9 +185,9 @@ class ParameterSurveyNLR(AbstractParameterSurvey):
             )
 
 
-class AbstractSurveyAPF(AbstractSurvey):
+class SurveyAPFMixIn:
 
-    def __init__(self, acq_domain, beta, m_0, S_0, nonlin_f_w):
+    def init_apf(self, acq_domain, beta, m_0, S_0, nonlin_f_w):
         self.series_init_l = None
         self.acq_domain = acq_domain
         self.beta = beta
@@ -197,7 +197,7 @@ class AbstractSurveyAPF(AbstractSurvey):
         self.series_init_l = []
         self.series_l = []
         for i in range(self.exp_ct):
-            series_init = self._get_series(1, i)
+            series_init = self._get_series(i)
             self.series_init_l.append(series_init)
             series = self._get_series(i)
             self.series_l.append(series)
@@ -242,48 +242,27 @@ class AbstractSurveyAPF(AbstractSurvey):
         self.m_stddev_ML_avg = np.mean(m_stddev_ML, axis=1)
         self.m_stddev_ML_stddev = np.std(m_stddev_ML, axis=1)
 
-    @abstractmethod
-    def _get_series(self, exp_i):
-        ...
+
+class SurveyAPFRPMixIn(SurveyAPFMixIn):
+
+    def init_apf(self, acq_domain, beta, m_0, S_0, nonlin_f_w,
+                 magnitude_rp, scale_rp):
+        self.magnitude_rp = magnitude_rp
+        self.scale_rp = scale_rp
+        super().init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w)
 
 
-class AbstractSampleSurveyAPF(AbstractSampleSurvey, AbstractSurveyAPF):
-
-    def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
-                 nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                 acq_domain, beta, m_0, S_0):
-        AbstractSampleSurvey.__init__(self, series_ct, sample_ct_max, w_actual,
-                                      sigma_f, nonlin_f_j, nonlin_f_cf, m_0)
-        AbstractSurveyAPF.__init__(self, acq_domain, beta, m_0, S_0)
-        self.nonlin_f_w = nonlin_f_w
-
-
-class AbstractParameterSurveyAPF(AbstractParameterSurvey, AbstractSurveyAPF):
-
-    def __init__(self, series_ct, sample_ct, param_sample_ct,
-                 w_actual, w_actual_stddev, sigma_f,
-                 nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                 acq_domain, beta, m_0, S_0):
-        AbstractParameterSurvey.__init__(self, series_ct, sample_ct,
-                                         param_sample_ct,
-                                         w_actual, w_actual_stddev, sigma_f,
-                                         nonlin_f_j, nonlin_f_cf, m_0)
-        AbstractSurveyAPF.__init__(self, acq_domain, beta, m_0, S_0,
-                                   nonlin_f_w)
-
-
-class SampleSurveyAPFSSPRP(AbstractSampleSurveyAPF):
+class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
 
     def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                  acq_domain, beta, m_0, S_0,
                  magnitude_rp, scale_rp):
-
-        AbstractSampleSurveyAPF.__init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
-                         nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                         acq_domain, beta, m_0, S_0)
-        self.magnitude_rp = magnitude_rp
-        self.scale_rp = scale_rp
+        super().__init__(series_ct, sample_ct_max,
+                         w_actual, sigma_f,
+                         nonlin_f_j, nonlin_f_cf, m_0)
+        self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
+                      magnitude_rp, scale_rp)
 
     def _get_series(self, exp_i):
         t_sampler = self._get_sampler()
@@ -296,7 +275,7 @@ class SampleSurveyAPFSSPRP(AbstractSampleSurveyAPF):
         return series
 
 
-class ParameterSurveyAPFSSPRP(AbstractParameterSurveyAPF):
+class ParameterSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractParameterSurvey):
 
     def __init__(self, series_ct, sample_ct, param_sample_ct,
                  w_actual, w_actual_stddev, sigma_f,
@@ -307,8 +286,8 @@ class ParameterSurveyAPFSSPRP(AbstractParameterSurveyAPF):
                          w_actual, w_actual_stddev, sigma_f,
                          nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                          acq_domain, beta, m_0, S_0)
-        self.magnitude_rp = magnitude_rp
-        self.scale_rp = scale_rp
+        self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
+                      magnitude_rp, scale_rp)
 
     def _get_series(self, exp_i):
         t_sampler = self._get_sampler(exp_i)
