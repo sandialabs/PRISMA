@@ -10,7 +10,7 @@ from time import perf_counter
 from prisma.apf.api import ActiveParameterFitSigmaSqPred, \
     AbstractActiveParameterFit
 from prisma.experiment import bias_spectr, cfg_bias_spectr, signals_valget
-from prisma.file import save_np_val
+from prisma.file import save_np_val, load_np_val, check_savedir_fpath
 from prisma.plot.plot_lib import plot_spectrum_series_sort, \
     plot_hist_series, plot_spectrum
 from prisma.samplers.abstract import AbstractDomainSampler
@@ -24,6 +24,28 @@ def get_series_stddev(series_np):
     return np.std(series_np, axis=0)
 
 
+def get_save_name(save_fname, spectr_name):
+    if spectr_name is not None:
+        return spectr_name + "_" + save_fname
+    else:
+        return save_fname
+
+
+def save_np(save_dir, save_fname, data, spectr_name=None):
+    fname = get_save_name(save_fname, spectr_name)
+    save_np_val(save_dir, fname, data)
+
+
+def load_np(save_dir, save_fname, spectr_name=None):
+    fname = get_save_name(save_fname, spectr_name)
+    return load_np_val(save_dir, fname)
+
+
+def check_np(save_dir, save_fname, spectr_name=None):
+    fname = get_save_name(save_fname, spectr_name)
+    return check_savedir_fpath(save_dir, fname)
+
+
 class AbstractSpectroscopySeries(ABC):
 
     # @property
@@ -33,9 +55,9 @@ class AbstractSpectroscopySeries(ABC):
 
     def __init__(self, series_ct):
         self.x_n_series_np = self.t_n_series_np = self.popt_np \
-            = self.pcov_np = self.sigma_np = self.sample_ct = None
+            = self.pcov_np = self.sigma_np = self.sample_ct \
+            = self.perf_np = None
         self.series_ct = series_ct
-        self.perf_np = np.zeros(self.series_ct)
 
     def plot_spectrum_i(self, i,
                         f_cf=None,
@@ -95,15 +117,47 @@ class AbstractSpectroscopySeries(ABC):
         plot_hist_series(self.popt_np[:, p_idx].flatten(),
                          kwargs, bins=bins)
 
-    def save_spectroscopy_series(self, save_dir):
-        save_np_val(save_dir, "x_n_spectr_series.npy", self.x_n_series_np)
-        save_np_val(save_dir, "t_n_spectr_series.npy", self.t_n_series_np)
+    def save_spectroscopy_series(self, save_dir, spectr_name=None,
+                                 min_data=False):
+        save_np(save_dir, "x_n_spectr_series.npy",
+                self.x_n_series_np, spectr_name=spectr_name)
+        save_np(save_dir, "t_n_spectr_series.npy",
+                self.t_n_series_np, spectr_name=spectr_name)
         if self.popt_np is not None:
-            save_np_val(save_dir, "popt_spectr_series.npy", self.popt_np)
+            save_np(save_dir, "popt_spectr_series.npy",
+                    self.popt_np, spectr_name=spectr_name)
         if self.pcov_np is not None:
-            save_np_val(save_dir, "pcov_spectr_series.npy", self.pcov_np)
+            save_np(save_dir, "pcov_spectr_series.npy",
+                    self.pcov_np, spectr_name=spectr_name)
         if self.sigma_np is not None:
-            save_np_val(save_dir, "sigma_series.npy", self.sigma_np)
+            save_np(save_dir, "sigma_spectr_series.npy",
+                    self.sigma_np, spectr_name=spectr_name)
+        if self.perf_np is not None:
+            save_np(save_dir, "perf_spectr_series.npy",
+                    self.perf_np, spectr_name=spectr_name)
+
+    def load_spectroscopy_series(self, save_dir, spectr_name=None,
+                                 min_data=False):
+        self.x_n_series_np = load_np(save_dir, "x_n_spectr_series.npy",
+                                     spectr_name=spectr_name)
+        self.t_n_series_np = load_np(save_dir, "t_n_spectr_series.npy",
+                                     spectr_name=spectr_name)
+        if check_np(save_dir, "popt_spectr_series.npy",
+                    spectr_name=spectr_name):
+            self.popt_np = load_np(save_dir, "popt_spectr_series.npy",
+                                   spectr_name=spectr_name)
+        if check_np(save_dir, "pcov_spectr_series.npy",
+                    spectr_name=spectr_name):
+            self.pcov_np = load_np(save_dir, "pcov_spectr_series.npy",
+                                   spectr_name=spectr_name)
+        if check_np(save_dir, "sigma_spectr_series.npy",
+                    spectr_name=spectr_name):
+            self.sigma_np = load_np(save_dir, "sigma_spectr_series.npy",
+                                    spectr_name=spectr_name)
+        if check_np(save_dir, "perf_spectr_series.npy",
+                    spectr_name=spectr_name):
+            self.perf_np = load_np(save_dir, "perf_spectr_series.npy",
+                                   spectr_name=spectr_name)
 
     @abstractmethod
     def run(self):
@@ -169,11 +223,14 @@ class SpectroscopySeriesPredet(AbstractSpectroscopySeries):
     def run(self):
         for i in range(self.series_ct):
             self.x_n_series_np[i] \
-                = np.linspace(self.acq_domain_min, self.acq_domain_max, self.sample_ct)
+                = np.linspace(self.acq_domain_min, self.acq_domain_max,
+                              self.sample_ct)
             for j in range(self.sample_ct):
-                self.t_n_series_np[i] = self.sampler.sample(self.x_n_series_np[i, j])
+                self.t_n_series_np[i] \
+                    = self.sampler.sample(self.x_n_series_np[i, j])
 
     def run_perf(self):
+        self.perf_np = np.zeros(self.series_ct)
         for i in range(self.series_ct):
             pc_st = perf_counter()
             self.x_n_series_np[i] \
@@ -230,15 +287,33 @@ class AbstractAPFSpectroscopySeries(AbstractSpectroscopySeries):
             self.var_prior_series_np[i] = apf.var_prior_np
             self.acq_val_series_np[i] = apf.acq_val_np
 
-    def save_spectroscopy_series(self, save_dir):
-        super().save_spectroscopy_series(save_dir)
-        save_np_val(save_dir, "phi_n_spectr_series.npy", self.phi_n_series_np)
-        save_np_val(save_dir, "m_prior_spectr_series.npy",
-                    self.m_prior_series_np)
-        save_np_val(save_dir, "var_prior_spectr_series.npy",
-                    self.var_prior_series_np)
-        save_np_val(save_dir, "acq_val_spectr_series.npy",
-                    self.acq_val_series_np)
+    def save_spectroscopy_series(self, save_dir, spectr_name=None,
+                                 min_data=False):
+        super().save_spectroscopy_series(save_dir, spectr_name=spectr_name)
+        save_np(save_dir, "phi_n_spectr_series.npy",
+                self.phi_n_series_np, spectr_name=spectr_name)
+        save_np(save_dir, "m_prior_spectr_series.npy",
+                self.m_prior_series_np, spectr_name=spectr_name)
+        save_np(save_dir, "var_prior_spectr_series.npy",
+                self.var_prior_series_np, spectr_name=spectr_name)
+        if not min_data:
+            save_np(save_dir, "acq_val_spectr_series.npy",
+                    self.acq_val_series_np, spectr_name=spectr_name)
+
+    def load_spectroscopy_series(self, save_dir, spectr_name=None,
+                                 min_data=False):
+        super().load_spectroscopy_series(save_dir, spectr_name=spectr_name)
+        self.phi_n_series_np = load_np(save_dir, "phi_n_spectr_series.npy",
+                                       spectr_name=spectr_name)
+        self.m_prior_series_np = load_np(save_dir, "m_prior_spectr_series.npy",
+                                         spectr_name=spectr_name)
+        self.var_prior_series_np = load_np(save_dir,
+                                           "var_prior_spectr_series.npy",
+                                           spectr_name=spectr_name)
+        if not min_data:
+            self.acq_val_series_np = load_np(save_dir,
+                                             "acq_val_spectr_series.npy",
+                                             spectr_name=spectr_name)
 
     def _fit_apf_l(self):
         for apf in self.apf_l:
@@ -261,6 +336,7 @@ class AbstractAPFSpectroscopySeries(AbstractSpectroscopySeries):
         self._fit_apf_l()
 
     def run_perf(self):
+        self.perf_np = np.zeros(self.series_ct)
         self._set_apf_l()
         self._fit_apf_l_perf()
 
@@ -268,7 +344,7 @@ class AbstractAPFSpectroscopySeries(AbstractSpectroscopySeries):
 class SpectroscopySeriesSSP(AbstractAPFSpectroscopySeries):
 
     def _set_apf_l(self):
-        self.apf_l =  [
+        self.apf_l = [
             ActiveParameterFitSigmaSqPred(self.nonlin_f, self.acq_domain,
                                           self.sampler, self.beta,
                                           self.m_0, self.S_0, self.sample_ct)
