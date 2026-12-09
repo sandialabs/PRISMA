@@ -3,9 +3,9 @@ from .spectroscopy import init_nanonis_instance, cfg_bias_spectr, \
 from .spectroscopy_series import SpectroscopySeriesSweep, \
     SpectroscopySeriesTap, \
     SpectroscopySeriesPredet, \
-    SpectroscopySeriesSSP, SpectroscopySeriesSSPRP,\
+    SpectroscopySeriesSSP, SpectroscopySeriesSSPRP, \
     get_series_avg, get_series_stddev
-from .performance_survey import SampleSurveyNLR, SampleSurveyAPFSSPRP
+from .survey import SampleSurveyNLR, SampleSurveyAPFSSPRP
 
 __all__ = ['init_nanonis_instance', 'cfg_bias_spectr', 'bias_spectr',
            'signals_valget',
