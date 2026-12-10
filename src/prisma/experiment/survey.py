@@ -126,6 +126,23 @@ class AbstractSampleSurvey(AbstractSurvey):
         return t_sampler
 
 
+def sample_param_mv_normal(w_actual, w_actual_stddev, param_sample_ct):
+    w_actual_cov = w_actual_stddev**2
+    w_rv = multivariate_normal(w_actual, w_actual_cov)
+    param_sample_np = w_rv.rvs(param_sample_ct)
+    return param_sample_np
+
+
+def sample_param_uniform(w_actual, w_delta, param_sample_ct):
+    lb_l = w_actual - w_delta
+    hb_l = w_actual + w_delta
+    param_sample_np = np.hstack([
+        np.random.uniform(lb, hb, (param_sample_ct, 1))
+        for lb, hb in zip(lb_l, hb_l)
+        ])
+    return param_sample_np
+
+
 class AbstractParameterSurvey(AbstractSurvey):
 
     def __init__(self, series_ct, sample_ct, param_sample_ct,
@@ -136,9 +153,9 @@ class AbstractParameterSurvey(AbstractSurvey):
                          w_actual, sigma_f)
         self.sample_ct = sample_ct
         # TODO: NRL and APF use same parameter selections
-        w_actual_cov = w_actual_stddev**2
-        w_rv = multivariate_normal(w_actual, w_actual_cov)
-        self.param_sample_np = w_rv.rvs(param_sample_ct)
+        self.param_sample_np \
+            = sample_param_uniform(
+                w_actual, w_actual_stddev, param_sample_ct)
 
     def _get_sampler(self, exp_i):
         nonlin_f_j_w_i = partial(self.nonlin_f_j,
