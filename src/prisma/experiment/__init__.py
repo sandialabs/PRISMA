@@ -5,7 +5,8 @@ from .spectroscopy_series import SpectroscopySeriesSweep, \
     SpectroscopySeriesPredet, \
     SpectroscopySeriesSSP, SpectroscopySeriesSSPRP, \
     get_series_avg, get_series_stddev
-from .survey import SampleSurveyNLR, SampleSurveyAPFSSPRP
+from .survey import SampleSurveyNLR, SampleSurveyAPFSSPRP, \
+    ParameterSurveyNLR, ParameterSurveyAPFSSPRP
 
 __all__ = ['init_nanonis_instance', 'cfg_bias_spectr', 'bias_spectr',
            'signals_valget',
@@ -13,4 +14,5 @@ __all__ = ['init_nanonis_instance', 'cfg_bias_spectr', 'bias_spectr',
            'SpectroscopySeriesPredet',
            'SpectroscopySeriesSSP', 'SpectroscopySeriesSSPRP',
            'SampleSurveyNLR', 'SampleSurveyAPFSSPRP',
+           'ParameterSurveyNLR', 'ParameterSurveyAPFSSPRP',
            'get_series_avg', 'get_series_stddev']

@@ -30,6 +30,8 @@ class AbstractSurvey(ABC):
         self.p_ct = len(p0)
         self.series_l: AbstractSpectroscopySeries | None = None
         self.w_actual = w_actual
+        # TODO: NRL and APF use same noise
+        # TODO: series_ct * max_sample_ct
         t_noise_rv = norm(scale=sigma_f)
         t_noise_sampler = RandomNoiseSampler(t_noise_rv)
         self.t_noise_np = np.array(
@@ -133,7 +135,9 @@ class AbstractParameterSurvey(AbstractSurvey):
                          nonlin_f_j, nonlin_f_cf, p0,
                          w_actual, sigma_f)
         self.sample_ct = sample_ct
-        w_rv = multivariate_normal(w_actual, np.diag(w_actual_stddev))
+        # TODO: NRL and APF use same parameter selections
+        w_actual_cov = w_actual_stddev**2
+        w_rv = multivariate_normal(w_actual, w_actual_cov)
         self.param_sample_np = w_rv.rvs(param_sample_ct)
 
     def _get_sampler(self, exp_i):
@@ -145,7 +149,7 @@ class AbstractParameterSurvey(AbstractSurvey):
         return t_sampler
 
     def _get_w_actual(self):
-        return self.param_sample_np
+        return self.param_sample_np[:, np.newaxis, :]
 
 
 class SampleSurveyNLR(AbstractSampleSurvey):
@@ -180,7 +184,6 @@ class ParameterSurveyNLR(AbstractParameterSurvey):
             self.series_l.append(
                 SpectroscopySeriesPredet(t_sampler, series_ct,
                                          nonlin_f_j, sample_ct,
-                                         sample_ct,
                                          acq_domain_min, acq_domain_max)
             )
 
@@ -194,12 +197,9 @@ class SurveyAPFMixIn:
         self.m_0 = m_0
         self.S_0 = S_0
         self.nonlin_f_w = nonlin_f_w
-        self.series_init_l = []
         self.series_l = []
         for i in range(self.exp_ct):
-            series_init = self._get_series(i)
-            self.series_init_l.append(series_init)
-            series = self._get_series(i)
+            series = self._get_series(i, self.series_ct)
             self.series_l.append(series)
 
     def init_run(self):
@@ -263,11 +263,15 @@ class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
                          nonlin_f_j, nonlin_f_cf, m_0)
         self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
+        self.series_init_l = []
+        for i in range(self.exp_ct):
+            series_init = self._get_series(i, 1)
+            self.series_init_l.append(series_init)
 
-    def _get_series(self, exp_i):
+    def _get_series(self, exp_i, series_ct):
         t_sampler = self._get_sampler()
         series = SpectroscopySeriesSSPRP(
-            t_sampler, self.series_ct,
+            t_sampler, series_ct,
             self.nonlin_f_j,
             self.acq_domain, self.beta, self.m_0, self.S_0,
             exp_i, self.magnitude_rp, self.scale_rp
@@ -284,15 +288,15 @@ class ParameterSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractParameterSurvey):
                  magnitude_rp, scale_rp):
         super().__init__(series_ct, sample_ct, param_sample_ct,
                          w_actual, w_actual_stddev, sigma_f,
-                         nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                         acq_domain, beta, m_0, S_0)
+                         nonlin_f_j, nonlin_f_cf, m_0)
         self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
+        self.series_init_l = [self._get_series(0, 1)]
 
-    def _get_series(self, exp_i):
+    def _get_series(self, exp_i, series_ct):
         t_sampler = self._get_sampler(exp_i)
         series = SpectroscopySeriesSSPRP(
-            t_sampler, self.series_ct,
+            t_sampler, series_ct,
             self.nonlin_f_j,
             self.acq_domain, self.beta, self.m_0, self.S_0,
             self.sample_ct, self.magnitude_rp, self.scale_rp
