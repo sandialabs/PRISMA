@@ -18,10 +18,19 @@ def get_exp_name(survey_name, i):
     return exp_name
 
 
+def get_t_noise_np(sigma_f, series_ct, max_sample_ct):
+    t_noise_rv = norm(scale=sigma_f)
+    t_noise_sampler = RandomNoiseSampler(t_noise_rv)
+    t_noise_np = np.array(
+        t_noise_sampler.sample(series_ct * max_sample_ct))
+    return t_noise_np
+
+
 class AbstractSurvey(ABC):
 
     def __init__(self, exp_ct, series_ct, nonlin_f_j,
-                 nonlin_f_cf, p0, w_actual, sigma_f):
+                 nonlin_f_cf, p0, w_actual,
+                 sigma_f, t_noise_np):
         self.exp_ct = exp_ct
         self.series_ct = series_ct
         self.nonlin_f_j = nonlin_f_j
@@ -30,12 +39,8 @@ class AbstractSurvey(ABC):
         self.p_ct = len(p0)
         self.series_l: AbstractSpectroscopySeries | None = None
         self.w_actual = w_actual
-        # TODO: NRL and APF use same noise
-        # TODO: series_ct * max_sample_ct
-        t_noise_rv = norm(scale=sigma_f)
-        t_noise_sampler = RandomNoiseSampler(t_noise_rv)
-        self.t_noise_np = np.array(
-            t_noise_sampler.sample(series_ct * self.exp_ct))
+        self.sigma_f = sigma_f
+        self.t_noise_np = t_noise_np
 
     # @property
     # @abstractmethod
@@ -111,11 +116,12 @@ class AbstractSurvey(ABC):
 
 class AbstractSampleSurvey(AbstractSurvey):
 
-    def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f, nonlin_f_j,
-                 nonlin_f_cf, p0):
+    def __init__(self, series_ct, sample_ct_max, w_actual,
+                 sigma_f, t_noise_np,
+                 nonlin_f_j, nonlin_f_cf, p0):
         exp_ct = sample_ct_max + 1
         super().__init__(exp_ct, series_ct, nonlin_f_j, nonlin_f_cf, p0,
-                         w_actual, sigma_f)
+                         w_actual, sigma_f, t_noise_np)
         self.sample_ct_npa = np.array([i for i in range(self.exp_ct)])
         self.nonlin_f_j_w = partial(nonlin_f_j, w=w_actual)
 
@@ -146,16 +152,14 @@ def sample_param_uniform(w_actual, w_delta, param_sample_ct):
 class AbstractParameterSurvey(AbstractSurvey):
 
     def __init__(self, series_ct, sample_ct, param_sample_ct,
-                 w_actual, w_actual_stddev, sigma_f,
+                 w_actual, param_sample_np,
+                 sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, p0):
         super().__init__(param_sample_ct, series_ct,
-                         nonlin_f_j, nonlin_f_cf, p0,
-                         w_actual, sigma_f)
+                         nonlin_f_j, nonlin_f_cf, p0, w_actual,
+                         sigma_f, t_noise_np)
         self.sample_ct = sample_ct
-        # TODO: NRL and APF use same parameter selections
-        self.param_sample_np \
-            = sample_param_uniform(
-                w_actual, w_actual_stddev, param_sample_ct)
+        self.param_sample_np = param_sample_np
 
     def _get_sampler(self, exp_i):
         nonlin_f_j_w_i = partial(self.nonlin_f_j,
@@ -171,11 +175,12 @@ class AbstractParameterSurvey(AbstractSurvey):
 
 class SampleSurveyNLR(AbstractSampleSurvey):
 
-    def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
-                 nonlin_f_j,
-                 nonlin_f_cf, p0,
+    def __init__(self, series_ct, sample_ct_max, w_actual,
+                 sigma_f, t_noise_np,
+                 nonlin_f_j, nonlin_f_cf, p0,
                  acq_domain_min, acq_domain_max):
-        super().__init__(series_ct, sample_ct_max, w_actual, sigma_f,
+        super().__init__(series_ct, sample_ct_max, w_actual,
+                         sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, p0)
         self.series_l = []
         for i in range(self.exp_ct):
@@ -189,11 +194,13 @@ class SampleSurveyNLR(AbstractSampleSurvey):
 class ParameterSurveyNLR(AbstractParameterSurvey):
 
     def __init__(self, series_ct, sample_ct, param_sample_ct,
-                 w_actual, w_actual_stddev, sigma_f,
+                 w_actual, param_sample_np,
+                 sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, p0,
                  acq_domain_min, acq_domain_max):
         super().__init__(series_ct, sample_ct, param_sample_ct,
-                         w_actual, w_actual_stddev, sigma_f,
+                         w_actual, param_sample_np,
+                         sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, p0)
         self.series_l = []
         for i in range(self.exp_ct):
@@ -271,12 +278,13 @@ class SurveyAPFRPMixIn(SurveyAPFMixIn):
 
 class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
 
-    def __init__(self, series_ct, sample_ct_max, w_actual, sigma_f,
+    def __init__(self, series_ct, sample_ct_max, w_actual,
+                 sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                  acq_domain, beta, m_0, S_0,
                  magnitude_rp, scale_rp):
-        super().__init__(series_ct, sample_ct_max,
-                         w_actual, sigma_f,
+        super().__init__(series_ct, sample_ct_max, w_actual,
+                         sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, m_0)
         self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
@@ -299,12 +307,14 @@ class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
 class ParameterSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractParameterSurvey):
 
     def __init__(self, series_ct, sample_ct, param_sample_ct,
-                 w_actual, w_actual_stddev, sigma_f,
+                 w_actual, param_sample_np,
+                 sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
                  acq_domain, beta, m_0, S_0,
                  magnitude_rp, scale_rp):
         super().__init__(series_ct, sample_ct, param_sample_ct,
-                         w_actual, w_actual_stddev, sigma_f,
+                         w_actual, param_sample_np,
+                         sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, m_0)
         self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
