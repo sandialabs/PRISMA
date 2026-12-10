@@ -649,6 +649,7 @@ def plot_h0_error_survey(sample_ct_npa,
                          survey_predet,
                          survey_apf,
                          x_label,
+                         leg_labels=["predet.", "PRISMA"],
                          iter_skip=None,
                          f_save=None):
     predet_h0_err_abs_avg = survey_predet.popt_error_abs_avg[:, 1]
@@ -659,7 +660,7 @@ def plot_h0_error_survey(sample_ct_npa,
         sample_ct_npa,
         [predet_h0_err_abs_avg,
          apf_h0_err_abs_avg],
-        ["predet.", "PRISMA"],
+        leg_labels,
         x_label, "$h_0$ error",
         "$h_0$ Error Magnitude Comparison",
         stddev_map={0: predet_h0_err_abs_stddev,
@@ -669,10 +670,41 @@ def plot_h0_error_survey(sample_ct_npa,
     )
 
 
+def plot_h0_error_survey_all(
+        sample_ct_npa,
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, iter_skip=None, f_save=None):
+    predet_10_h0_err_abs_avg = survey_predet_10.popt_error_abs_avg[:, 1]
+    predet_33_h0_err_abs_avg = survey_predet_33.popt_error_abs_avg[:, 1]
+    predet_10_h0_err_abs_stddev = survey_predet_10.popt_error_abs_stddev[:, 1]
+    predet_33_h0_err_abs_stddev = survey_predet_33.popt_error_abs_stddev[:, 1]
+    apf_10_h0_err_abs_avg = survey_apf_10.m_error_abs_avg[:, 1]
+    apf_33_h0_err_abs_avg = survey_apf_33.m_error_abs_avg[:, 1]
+    apf_10_h0_err_abs_stddev = survey_apf_10.m_error_abs_stddev[:, 1]
+    apf_33_h0_err_abs_stddev = survey_apf_33.m_error_abs_stddev[:, 1]
+    plot_ts_compare(
+        sample_ct_npa,
+        [predet_10_h0_err_abs_avg, predet_33_h0_err_abs_avg,
+         apf_10_h0_err_abs_avg, apf_33_h0_err_abs_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, "$h_0$ error",
+        "$h_0$ Error Magnitude Comparison",
+        stddev_map={0: predet_10_h0_err_abs_stddev,
+                    1: predet_33_h0_err_abs_stddev,
+                    2: apf_10_h0_err_abs_stddev,
+                    3: apf_33_h0_err_abs_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
 def plot_h0_stddev_survey(sample_ct_npa,
                           survey_predet,
                           survey_apf,
                           x_label,
+                          leg_labels=["predet.", "PRISMA"],
                           iter_skip=None,
                           f_save=None):
     predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
@@ -683,11 +715,41 @@ def plot_h0_stddev_survey(sample_ct_npa,
         sample_ct_npa,
         [predet_h0_stddev_avg,
          apf_h0_stddev_avg],
-        ["predet.", "PRISMA"],
+        leg_labels,
         x_label, r"$h_0$ confidence (1$\sigma$)",
         "$h_0$ Confidence Interval Comparison",
         stddev_map={0: predet_h0_stddev_stddev,
                     1: apf_h0_stddev_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_h0_stddev_survey_all(
+        sample_ct_npa,
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, iter_skip=None, f_save=None):
+    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
+    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
+    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
+    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
+    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_ML_avg[:, 1, 1]
+    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_ML_avg[:, 1, 1]
+    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_ML_stddev[:, 1, 1]
+    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_ML_stddev[:, 1, 1]
+    plot_ts_compare(
+        sample_ct_npa,
+        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
+         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, r"$h_0$ confidence (1$\sigma$)",
+        "$h_0$ Confidence Interval Comparison",
+        stddev_map={0: predet_10_h0_stddev_stddev,
+                    1: predet_33_h0_stddev_stddev,
+                    2: apf_10_h0_stddev_stddev,
+                    3: apf_33_h0_stddev_stddev},
+        leg_loc=['center left', 1.04, .5],
         iter_skip=iter_skip,
         f_save=f_save
     )
