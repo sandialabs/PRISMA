@@ -127,26 +127,30 @@ def plot_pdf(ax, rv,
 def plot_posterior_train_i(ax: Axes, m_prior, var_prior,
                            i,
                            bounds=(-1., 1., -1., 1.), res=(.01, .01),
-                           m_actual=None):
+                           m_actual=None,
+                           p1_name="parameter 1", p2_name="parameter 2"):
     rv = multivariate_normal(mean=m_prior[i, 1:],
                              cov=var_prior[i, 1:, 1:])
     plot_pdf(ax, rv, bounds=bounds, res=res)
     if m_actual is not None:
         ax.scatter(m_actual[1], m_actual[2], color='r', label="actual")
         ax.legend(loc='upper left')
-    ax.set_xlabel("parameter 1")
-    ax.set_ylabel("parameter 2")
+    ax.set_xlabel(p1_name)
+    ax.set_ylabel(p2_name)
     ax.set_title("Posterior Distribution of Training")
 
 
 def plot_posterior_train_iter(m_prior, var_prior,
                               bounds=(-1., 1., -1., 1.), res=(.01, .01),
-                              m_actual=None, f_save=None):
+                              m_actual=None,
+                              p1_name="parameter 1", p2_name="parameter 2",
+                              f_save=None):
     for i in range(len(m_prior)):
         fig, ax = plt.subplots()
         plot_posterior_train_i(ax, m_prior, var_prior, i,
                                bounds=bounds, res=res,
-                               m_actual=m_actual)
+                               m_actual=m_actual,
+                               p1_name=p1_name, p2_name=p2_name)
         save_figure_i(fig, f_save, i)
 
 
