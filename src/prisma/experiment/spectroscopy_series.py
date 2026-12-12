@@ -59,6 +59,12 @@ class AbstractSpectroscopySeries(ABC):
             = self.perf_np = None
         self.series_ct = series_ct
 
+    def get_series_avg(self, attrname):
+        return get_series_avg(getattr(self, attrname))
+
+    def get_series_stddev(self, attrname):
+        return get_series_stddev(getattr(self, attrname))
+
     def plot_spectrum_i(self, i,
                         f_cf=None,
                         xlabel="bias (V)",

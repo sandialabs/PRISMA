@@ -578,21 +578,21 @@ def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
                     f_save=f_save)
 
 
-def plot_perf_std_survey(sample_ct_npa,
-                         predet_std_t_avg,
-                         sample_ct_predet_std, samp_dur, sample_ct_max,
-                         apf_perf_avg_l,
+def plot_perf_std_survey(sample_ct_predet_std, samp_dur,
+                         sample_survey_nlr,
+                         sample_survey_apf,
                          f_save=None):
-    exp_ct = sample_ct_max + 1
+    std_series = sample_survey_nlr.series_l[sample_ct_predet_std]
+    predet_std_t_avg = std_series.get_series_avg('perf_np')
     predet_std_run_time \
         = [predet_std_t_avg
            + sample_ct_predet_std
-           * samp_dur] * exp_ct
-    apf_sample_time = sample_ct_npa * samp_dur
+           * samp_dur] * sample_survey_nlr.exp_ct
+    apf_sample_time = sample_survey_apf.exp_id_np * samp_dur
     plot_perf_std(
-        sample_ct_npa,
+        sample_survey_apf.exp_id_np,
         predet_std_run_time,
-        apf_perf_avg_l,
+        sample_survey_apf.perf_avg_l,
         apf_sample_time,
         "predet.", "PRISMA",
         "PRISMA sample count", "time (s)",
@@ -631,15 +631,14 @@ def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1,
                         f_save=f_save)
 
 
-def plot_perf_all_survey(sample_ct_npa,
-                         predet_perf_avg_l,
-                         apf_perf_avg_l,
+def plot_perf_all_survey(sample_survey_nlr,
+                         sample_survey_apf,
                          samp_dur,
                          f_save=None):
-    sample_time = sample_ct_npa * samp_dur
-    plot_perf_all(sample_ct_npa,
-                  predet_perf_avg_l,
-                  apf_perf_avg_l,
+    sample_time = sample_survey_apf.exp_id_np * samp_dur
+    plot_perf_all(sample_survey_apf.exp_id_np,
+                  sample_survey_nlr.perf_avg_l,
+                  sample_survey_apf.perf_avg_l,
                   sample_time, sample_time,
                   "predet.", "PRISMA",
                   "sample count", "time (s)",
@@ -649,8 +648,7 @@ def plot_perf_all_survey(sample_ct_npa,
                   )
 
 
-def plot_h0_error_survey(sample_ct_npa,
-                         survey_predet,
+def plot_h0_error_survey(survey_predet,
                          survey_apf,
                          x_label,
                          leg_labels=["predet.", "PRISMA"],
@@ -661,7 +659,7 @@ def plot_h0_error_survey(sample_ct_npa,
     apf_h0_err_abs_avg = survey_apf.m_error_abs_avg[:, 1]
     apf_h0_err_abs_stddev = survey_apf.m_error_abs_stddev[:, 1]
     plot_ts_compare(
-        sample_ct_npa,
+        survey_apf.exp_id_np,
         [predet_h0_err_abs_avg,
          apf_h0_err_abs_avg],
         leg_labels,
@@ -674,11 +672,9 @@ def plot_h0_error_survey(sample_ct_npa,
     )
 
 
-def plot_h0_error_survey_all(
-        sample_ct_npa,
-        survey_predet_10, survey_predet_33,
-        survey_apf_10, survey_apf_33,
-        x_label, iter_skip=None, f_save=None):
+def plot_h0_error_survey_all(survey_predet_10, survey_predet_33,
+                             survey_apf_10, survey_apf_33,
+                             x_label, iter_skip=None, f_save=None):
     predet_10_h0_err_abs_avg = survey_predet_10.popt_error_abs_avg[:, 1]
     predet_33_h0_err_abs_avg = survey_predet_33.popt_error_abs_avg[:, 1]
     predet_10_h0_err_abs_stddev = survey_predet_10.popt_error_abs_stddev[:, 1]
@@ -688,7 +684,7 @@ def plot_h0_error_survey_all(
     apf_10_h0_err_abs_stddev = survey_apf_10.m_error_abs_stddev[:, 1]
     apf_33_h0_err_abs_stddev = survey_apf_33.m_error_abs_stddev[:, 1]
     plot_ts_compare(
-        sample_ct_npa,
+        survey_predet_10.exp_id_np,
         [predet_10_h0_err_abs_avg, predet_33_h0_err_abs_avg,
          apf_10_h0_err_abs_avg, apf_33_h0_err_abs_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
@@ -704,8 +700,7 @@ def plot_h0_error_survey_all(
     )
 
 
-def plot_h0_stddev_survey(sample_ct_npa,
-                          survey_predet,
+def plot_h0_stddev_survey(survey_predet,
                           survey_apf,
                           x_label,
                           leg_labels=["predet.", "PRISMA"],
@@ -716,7 +711,7 @@ def plot_h0_stddev_survey(sample_ct_npa,
     apf_h0_stddev_avg = survey_apf.m_stddev_ML_avg[:, 1, 1]
     apf_h0_stddev_stddev = survey_apf.m_stddev_ML_stddev[:, 1, 1]
     plot_ts_compare(
-        sample_ct_npa,
+        survey_apf.exp_id_np,
         [predet_h0_stddev_avg,
          apf_h0_stddev_avg],
         leg_labels,
@@ -730,7 +725,6 @@ def plot_h0_stddev_survey(sample_ct_npa,
 
 
 def plot_h0_stddev_survey_all(
-        sample_ct_npa,
         survey_predet_10, survey_predet_33,
         survey_apf_10, survey_apf_33,
         x_label, iter_skip=None, f_save=None):
@@ -743,7 +737,7 @@ def plot_h0_stddev_survey_all(
     apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_ML_stddev[:, 1, 1]
     apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_ML_stddev[:, 1, 1]
     plot_ts_compare(
-        sample_ct_npa,
+        survey_predet_10.exp_id_np,
         [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
          apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],

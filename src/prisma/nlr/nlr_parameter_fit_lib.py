@@ -16,9 +16,6 @@ def curve_fit_series(x_series, y_series, p0, model_f):
         w_opt_series_np[i] = w_opt_i
         w_cov_series_np[i] = w_cov_i
     return w_opt_series_np, w_cov_series_np
-    # save_np_val(save_dir, f"w_opt_series_{model_name}.npy", w_opt_series_np)
-    # save_np_val(save_dir, f"w_cov_Ibeem_series_{model_name}.npy",
-    #             w_cov_series_np)
 
 
 def get_nonlin_f_x(nonlin_f, x):
