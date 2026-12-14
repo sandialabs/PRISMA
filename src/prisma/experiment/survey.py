@@ -5,8 +5,7 @@ from scipy.stats import norm, multivariate_normal
 
 from prisma.experiment.spectroscopy_series \
     import SpectroscopySeriesPredet, SpectroscopySeriesSSPRP, \
-    AbstractSpectroscopySeries, \
-    get_series_avg, get_series_stddev
+    AbstractSpectroscopySeries
 from prisma.nlr import get_ML_cov_sp
 from prisma.samplers.pseudorandom.noise import RandomNoiseSampler
 from prisma.samplers.pseudorandom.function import \
@@ -31,7 +30,7 @@ class AbstractSurvey(ABC):
     def __init__(self, exp_ct, series_ct, nonlin_f_j,
                  nonlin_f_cf, p0, w_actual):
         self.exp_ct = exp_ct
-        self.exp_id_np = np.array([i for i in range(exp_ct)])
+        self.exp_id_np = None
         self.series_ct = series_ct
         self.nonlin_f_j = nonlin_f_j
         self.nonlin_f_cf = nonlin_f_cf
@@ -124,6 +123,7 @@ class AbstractSampleSurvey(AbstractSurvey):
         self.nonlin_f_j_w = partial(nonlin_f_j, w=w_actual)
         self.sigma_f = sigma_f
         self.t_noise_np = t_noise_np
+        self.exp_id_np = np.array([i for i in range(self.exp_ct)])
 
     def _get_sampler(self):
         t_sampler = \
@@ -162,6 +162,7 @@ class AbstractParameterSurvey(AbstractSurvey):
         self.param_sample_np = param_sample_np
         self.sigma_f = sigma_f
         self.t_noise_np = t_noise_np
+        self.exp_id_np = np.array([i for i in range(self.exp_ct)])
 
     def _get_sampler(self, exp_i):
         nonlin_f_j_w_i = partial(self.nonlin_f_j,
@@ -175,24 +176,35 @@ class AbstractParameterSurvey(AbstractSurvey):
         return self.param_sample_np[:, np.newaxis, :]
 
 
+def sample_noise_survey(sigma_f_min, sigma_f_max, noise_sample_ct,
+                        series_ct, max_sample_ct):
+    sigma_f_np = np.linspace(sigma_f_min, sigma_f_max, noise_sample_ct)
+    t_noise_np_l = [
+        get_t_noise_np(sigma_f, series_ct, max_sample_ct)
+        for sigma_f in sigma_f_np
+    ]
+    return sigma_f_np, t_noise_np_l
+
+
 class AbstractNoiseSurvey(AbstractSurvey):
 
     def __init__(self, series_ct, sample_ct, noise_sample_ct,
                  w_actual,
-                 sigma_f_l, t_noise_np_l,
+                 sigma_f_np, t_noise_np_l,
                  nonlin_f_j, nonlin_f_cf, p0):
         super().__init__(noise_sample_ct, series_ct,
                          nonlin_f_j, nonlin_f_cf,
                          p0, w_actual)
         self.sample_ct = sample_ct
         self.nonlin_f_j_w = partial(nonlin_f_j, w=w_actual)
-        self.sigma_f_l = sigma_f_l
+        self.sigma_f_np = sigma_f_np
         self.t_noise_np_l = t_noise_np_l
+        self.exp_id_np = sigma_f_np
 
     def _get_sampler(self, i: int):
         t_sampler = \
             PrecomputedNoiseVectorizedJAXFunctionDomainSampler(
-                self.nonlin_f_j_w, self.t_noise_l[i])
+                self.nonlin_f_j_w, self.t_noise_np_l[i])
         return t_sampler
 
 
@@ -239,12 +251,12 @@ class NoiseSurveyNLR(AbstractNoiseSurvey):
 
     def __init__(self, series_ct, sample_ct, noise_sample_ct,
                  w_actual,
-                 sigma_f_l, t_noise_np_l,
+                 sigma_f_np, t_noise_np_l,
                  nonlin_f_j, nonlin_f_cf, p0,
                  acq_domain_min, acq_domain_max):
         super().__init__(series_ct, sample_ct, noise_sample_ct,
                          w_actual,
-                         sigma_f_l, t_noise_np_l,
+                         sigma_f_np, t_noise_np_l,
                          nonlin_f_j, nonlin_f_cf, p0)
         self.series_l = []
         for i in range(self.exp_ct):
@@ -258,10 +270,11 @@ class NoiseSurveyNLR(AbstractNoiseSurvey):
 
 class SurveyAPFMixIn:
 
-    def init_apf(self, acq_domain, beta, m_0, S_0, nonlin_f_w):
+    def init_apf(self, acq_domain, m_0, S_0, nonlin_f_w):
         self.series_init_l = None
         self.acq_domain = acq_domain
-        self.beta = beta
+        self.var_f = self.sigma_f**2
+        self.beta = 1. / self.var_f
         self.m_0 = m_0
         self.S_0 = S_0
         self.nonlin_f_w = nonlin_f_w
@@ -309,15 +322,21 @@ class SurveyAPFMixIn:
         m_stddev_ML = np.sqrt(m_cov_ML)
         self.m_stddev_ML_avg = np.mean(m_stddev_ML, axis=1)
         self.m_stddev_ML_stddev = np.std(m_stddev_ML, axis=1)
+        var_prior_l = self.get_attr_survey_l('var_prior_series_np')
+        var_best_l = [var_prior[:, -1] for var_prior in var_prior_l]
+        var_best = np.stack(var_best_l)
+        m_stddev_best = np.sqrt(var_best)
+        self.m_stddev_avg = np.mean(m_stddev_best, axis=1)
+        self.m_stddev_stddev = np.std(m_stddev_best, axis=1)
 
 
 class SurveyAPFRPMixIn(SurveyAPFMixIn):
 
-    def init_apf(self, acq_domain, beta, m_0, S_0, nonlin_f_w,
+    def init_apf(self, acq_domain, m_0, S_0, nonlin_f_w,
                  magnitude_rp, scale_rp):
         self.magnitude_rp = magnitude_rp
         self.scale_rp = scale_rp
-        super().init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w)
+        super().init_apf(acq_domain, m_0, S_0, nonlin_f_w)
 
 
 class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
@@ -325,12 +344,12 @@ class SampleSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractSampleSurvey):
     def __init__(self, series_ct, sample_ct_max, w_actual,
                  sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                 acq_domain, beta, m_0, S_0,
+                 acq_domain, m_0, S_0,
                  magnitude_rp, scale_rp):
         super().__init__(series_ct, sample_ct_max, w_actual,
                          sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, m_0)
-        self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
+        self.init_apf(acq_domain, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
         self.series_init_l = []
         for i in range(self.exp_ct):
@@ -354,13 +373,13 @@ class ParameterSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractParameterSurvey):
                  w_actual, param_sample_np,
                  sigma_f, t_noise_np,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                 acq_domain, beta, m_0, S_0,
+                 acq_domain, m_0, S_0,
                  magnitude_rp, scale_rp):
         super().__init__(series_ct, sample_ct, param_sample_ct,
                          w_actual, param_sample_np,
                          sigma_f, t_noise_np,
                          nonlin_f_j, nonlin_f_cf, m_0)
-        self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
+        self.init_apf(acq_domain, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
         self.series_init_l = [self._get_series(0, 1)]
 
@@ -379,24 +398,40 @@ class NoiseSurveyAPFSSPRP(SurveyAPFRPMixIn, AbstractNoiseSurvey):
 
     def __init__(self, series_ct, sample_ct, noise_sample_ct,
                  w_actual,
-                 sigma_f_l, t_noise_np_l,
+                 sigma_f_np, t_noise_np_l,
                  nonlin_f_j, nonlin_f_cf, nonlin_f_w,
-                 acq_domain, beta, m_0, S_0,
+                 acq_domain, m_0, S_0,
                  magnitude_rp, scale_rp):
         super().__init__(series_ct, sample_ct, noise_sample_ct,
                          w_actual,
-                         sigma_f_l, t_noise_np_l,
+                         sigma_f_np, t_noise_np_l,
                          nonlin_f_j, nonlin_f_cf, m_0)
-        self.init_apf(acq_domain, beta, m_0, S_0, nonlin_f_w,
+        self.init_apf(acq_domain, m_0, S_0, nonlin_f_w,
                       magnitude_rp, scale_rp)
         self.series_init_l = [self._get_series(0, 1)]
+
+    def init_apf(self, acq_domain, m_0, S_0, nonlin_f_w,
+                 magnitude_rp, scale_rp):
+        self.series_init_l = None
+        self.acq_domain = acq_domain
+        self.var_f_np = self.sigma_f_np**2
+        self.beta_np = 1. / self.var_f_np
+        self.m_0 = m_0
+        self.S_0 = S_0
+        self.nonlin_f_w = nonlin_f_w
+        self.magnitude_rp = magnitude_rp
+        self.scale_rp = scale_rp
+        self.series_l = []
+        for i in range(self.exp_ct):
+            series = self._get_series(i, self.series_ct)
+            self.series_l.append(series)
 
     def _get_series(self, exp_i, series_ct):
         t_sampler = self._get_sampler(exp_i)
         series = SpectroscopySeriesSSPRP(
             t_sampler, series_ct,
             self.nonlin_f_j,
-            self.acq_domain, self.beta, self.m_0, self.S_0,
+            self.acq_domain, self.beta_np[exp_i], self.m_0, self.S_0,
             self.sample_ct, self.magnitude_rp, self.scale_rp
         )
         return series

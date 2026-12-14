@@ -716,7 +716,31 @@ def plot_h0_stddev_survey(survey_predet,
          apf_h0_stddev_avg],
         leg_labels,
         x_label, r"$h_0$ confidence (1$\sigma$)",
-        "$h_0$ Confidence Interval Comparison",
+        "$h_0$ Confidence PRISMA FIM",
+        stddev_map={0: predet_h0_stddev_stddev,
+                    1: apf_h0_stddev_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_h0_post_stddev_survey(survey_predet,
+                               survey_apf,
+                               x_label,
+                               leg_labels=["predet.", "PRISMA"],
+                               iter_skip=None,
+                               f_save=None):
+    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
+    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
+    apf_h0_stddev_avg = survey_apf.m_stddev_avg[:, 1, 1]
+    apf_h0_stddev_stddev = survey_apf.m_stddev_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_apf.exp_id_np,
+        [predet_h0_stddev_avg,
+         apf_h0_stddev_avg],
+        leg_labels,
+        x_label, r"$h_0$ confidence (1$\sigma$)",
+        "$h_0$ Confidence PRISMA Posterior",
         stddev_map={0: predet_h0_stddev_stddev,
                     1: apf_h0_stddev_stddev},
         iter_skip=iter_skip,
@@ -742,7 +766,36 @@ def plot_h0_stddev_survey_all(
          apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
         x_label, r"$h_0$ confidence (1$\sigma$)",
-        "$h_0$ Confidence Interval Comparison",
+        "$h_0$ Confidence PRISMA FIM",
+        stddev_map={0: predet_10_h0_stddev_stddev,
+                    1: predet_33_h0_stddev_stddev,
+                    2: apf_10_h0_stddev_stddev,
+                    3: apf_33_h0_stddev_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_h0_post_stddev_survey_all(
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, iter_skip=None, f_save=None):
+    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
+    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
+    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
+    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
+    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_avg[:, 1, 1]
+    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_avg[:, 1, 1]
+    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_stddev[:, 1, 1]
+    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_predet_10.exp_id_np,
+        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
+         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, r"$h_0$ confidence (1$\sigma$)",
+        "$h_0$ Confidence PRISMA Posterior",
         stddev_map={0: predet_10_h0_stddev_stddev,
                     1: predet_33_h0_stddev_stddev,
                     2: apf_10_h0_stddev_stddev,

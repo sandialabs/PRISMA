@@ -46,6 +46,12 @@ def check_np(save_dir, save_fname, spectr_name=None):
     return check_savedir_fpath(save_dir, fname)
 
 
+def get_p_opt_cov_nan(p_ct: int):
+    popt = np.full(p_ct, np.nan)
+    pcov = np.full((p_ct, p_ct), np.nan)
+    return popt, pcov
+
+
 class AbstractSpectroscopySeries(ABC):
 
     # @property
@@ -110,10 +116,14 @@ class AbstractSpectroscopySeries(ABC):
             x = self.x_n_series_np[i]
             t = self.t_n_series_np[i]
             if self.x_n_series_np.shape[1] <= p_ct:
-                popt = np.full_like(p0, np.nan)
-                pcov = np.full((p_ct, p_ct), np.nan)
+                popt, pcov = get_p_opt_cov_nan(p_ct)
             else:
-                popt, pcov = curve_fit(f_cf, x, t, p0=p0)
+                try:
+                    popt, pcov = curve_fit(f_cf, x, t, p0=p0)
+                except RuntimeError:
+                    # RuntimeError: Optimal parameters not found: Number of
+                    # calls to function has reached maxfev = 800.
+                    popt, pcov = get_p_opt_cov_nan(p_ct)
             self.popt_np[i] = popt
             self.pcov_np[i] = pcov
             sigma = np.abs(f_cf(x, *popt) - t)

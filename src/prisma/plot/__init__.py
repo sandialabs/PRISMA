@@ -8,7 +8,8 @@ from .plot_lib import plot_function_targets, plot_predictive_train, \
     plot_posterior_train_iter, plot_posterior_train_i, \
     plot_perf_std_survey, plot_perf_all_survey, \
     plot_h0_error_survey, plot_h0_stddev_survey, \
-    plot_h0_error_survey_all, plot_h0_stddev_survey_all
+    plot_h0_error_survey_all, plot_h0_stddev_survey_all, \
+    plot_h0_post_stddev_survey, plot_h0_post_stddev_survey_all
 
 from .matplotlibrc import set_rc_journal, set_rc_journal_const_wh, \
     set_rc_journal_const_wh_x2, set_rc_journal_no_wh, \
@@ -28,4 +29,5 @@ __all__ = ['plot_function_targets', 'plot_predictive_train',
            'plot_posterior_train_iter', 'plot_posterior_train_i',
            'plot_perf_std_survey', 'plot_perf_all_survey',
            'plot_h0_error_survey', 'plot_h0_stddev_survey',
-           'plot_h0_error_survey_all', 'plot_h0_stddev_survey_all']
+           'plot_h0_error_survey_all', 'plot_h0_stddev_survey_all',
+           'plot_h0_post_stddev_survey', 'plot_h0_post_stddev_survey_all']
