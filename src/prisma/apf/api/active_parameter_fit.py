@@ -133,10 +133,14 @@ class AbstractActiveParameterFit(ABC):
 
     def plot_posterior_train_iter(self,
                                   bounds=(-1., 1., -1., 1.), res=(.01, .01),
-                                  m_actual=None, f_save=None):
+                                  m_actual=None,
+                                  p1_name="parameter 1", p2_name="parameter 2",
+                                  f_save=None):
         plot_posterior_train_iter(self.m_prior_jnp, self.var_prior_jnp,
                                   bounds=bounds, res=res,
-                                  m_actual=m_actual, f_save=f_save)
+                                  m_actual=m_actual,
+                                  p1_name=p1_name, p2_name=p2_name,
+                                  f_save=f_save)
 
     def plot_acq_train_iter(self):
         self.ensure_final_acq_val()

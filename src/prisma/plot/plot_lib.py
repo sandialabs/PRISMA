@@ -127,26 +127,30 @@ def plot_pdf(ax, rv,
 def plot_posterior_train_i(ax: Axes, m_prior, var_prior,
                            i,
                            bounds=(-1., 1., -1., 1.), res=(.01, .01),
-                           m_actual=None):
+                           m_actual=None,
+                           p1_name="parameter 1", p2_name="parameter 2"):
     rv = multivariate_normal(mean=m_prior[i, 1:],
                              cov=var_prior[i, 1:, 1:])
     plot_pdf(ax, rv, bounds=bounds, res=res)
     if m_actual is not None:
         ax.scatter(m_actual[1], m_actual[2], color='r', label="actual")
         ax.legend(loc='upper left')
-    ax.set_xlabel("parameter 1")
-    ax.set_ylabel("parameter 2")
+    ax.set_xlabel(p1_name)
+    ax.set_ylabel(p2_name)
     ax.set_title("Posterior Distribution of Training")
 
 
 def plot_posterior_train_iter(m_prior, var_prior,
                               bounds=(-1., 1., -1., 1.), res=(.01, .01),
-                              m_actual=None, f_save=None):
+                              m_actual=None,
+                              p1_name="parameter 1", p2_name="parameter 2",
+                              f_save=None):
     for i in range(len(m_prior)):
         fig, ax = plt.subplots()
         plot_posterior_train_i(ax, m_prior, var_prior, i,
                                bounds=bounds, res=res,
-                               m_actual=m_actual)
+                               m_actual=m_actual,
+                               p1_name=p1_name, p2_name=p2_name)
         save_figure_i(fig, f_save, i)
 
 
@@ -369,19 +373,32 @@ def sort_spectrum_series(x_spect, y_spect):
     return x_spect_sort, y_spect_sort
 
 
+def draw_spectrum(x_spect, y_spect, ax: plt.Axes,
+                  color=None, alpha=.1, legend=None):
+    if color is not None:
+        scatter = ax.scatter(x_spect, y_spect,
+                             marker='o',
+                             color=color, alpha=alpha)
+    else:
+        scatter = ax.scatter(x_spect, y_spect,
+                             marker='o', alpha=alpha)
+    # if i == 0 and legend is not None:
+    scatter.set_label(legend)
+
+
+def plot_spectrum(x_spect, y_spect,
+                  color=None, alpha=.1, legend=None):
+    fig, ax = plt.subplots()
+    draw_spectrum(x_spect, y_spect, ax,
+                  color=color, alpha=alpha, legend=legend)
+
+
 def draw_spectrum_series(x_spect, y_spect, ax: plt.Axes,
                          color=None, alpha=.1,
                          legend=None):
     for i in range(len(x_spect)):
-        if color is not None:
-            scatter = ax.scatter(x_spect[i], y_spect[i],
-                                 marker='o',
-                                 color=color, alpha=alpha)
-        else:
-            scatter = ax.scatter(x_spect[i], y_spect[i],
-                                 marker='o', alpha=alpha)
-        if i == 0 and legend is not None:
-            scatter.set_label(legend)
+        draw_spectrum(x_spect[i], y_spect[i], ax,
+                      color=color, alpha=alpha, legend=legend)
 
 
 def label_spectrum_series(ax: plt.Axes, xlabel=None, ylabel=None,
@@ -495,4 +512,296 @@ def plot_spectrum_quad(sample_series, t_series, barrier_fit, barrier_stddev_ML,
                      title="Confidences",
                      label_font_size=30, title_font_size=30)
     if f_save is not None:
-        plt.savefig(f_save, bbox_inches='tight')
+        plt.savefig(f_save, bbox_inches='tight')  # TODO: constrained layout
+
+
+def plot_ts_compare(x, y_l, labels, xlabel, ylabel, title,
+                    iter_skip=None, iter_skip_title=False,
+                    stddev_map=None, leg_loc=None,
+                    display_skip=True, color_list=None, leg_ord=None,
+                    f_save=None):
+    stddev_z = 0
+    if iter_skip:
+        x = x[iter_skip:]
+        y_l = [y[iter_skip:] for y in y_l]
+        if stddev_map is not None:
+            stddev_map = {k: v[iter_skip:] for k, v in stddev_map.items()}
+        if display_skip and iter_skip_title:
+            title = title + f" (Skip First {iter_skip})"
+    plt.show()
+    for i in range(len(y_l)):
+        if stddev_map is not None:
+            plt.plot(x, y_l[i], label=labels[i], zorder=len(stddev_map)+i)
+        else:
+            if color_list is None:
+                plt.plot(x, y_l[i], label=labels[i])
+            else:
+                plt.plot(x, y_l[i], label=labels[i], color=color_list[i])
+        if stddev_map is not None and i in stddev_map:
+            plt.fill_between(x,
+                             y_l[i] - stddev_map[i],
+                             y_l[i] + stddev_map[i],
+                             color=f'C{i}', zorder=stddev_z, alpha=.2)
+            stddev_z += 1
+    if leg_loc is not None:
+        plt.legend(loc=leg_loc[0], bbox_to_anchor=leg_loc[1:])
+    else:
+        if leg_ord is None:
+            plt.legend()
+        else:
+            handles, labels = plt.gca().get_legend_handles_labels()
+            plt.legend([handles[idx] for idx in leg_ord],
+                       [labels[idx] for idx in leg_ord])
+            # plt.legend([handles[idx] for idx in leg_ord],
+            #            [labels[idx] for idx in leg_ord], loc='upper left')
+    # plt.ylim(top=0.8)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    if title:
+        plt.title(title)
+    if f_save is not None:
+        plt.savefig(f_save)
+
+
+def plot_perf_std(sample_ct, rt0, ct1, st1, alg0, alg1, xlabel, ylabel, title,
+                  display_skip=True, color_list=None, leg_ord=None,
+                  f_save=None):
+    rt1 = ct1 + st1
+    plot_ts_compare(sample_ct,
+                    [rt0, ct1, st1, rt1],
+                    [alg0 + " total",
+                     alg1 + " compute", alg1 + " sample",
+                     alg1 + " total"],
+                    xlabel, ylabel, title,
+                    display_skip=display_skip, color_list=color_list,
+                    leg_ord=leg_ord, leg_loc=['center left', 1.04, .5],
+                    f_save=f_save)
+
+
+def plot_perf_std_survey(sample_ct_predet_std, samp_dur,
+                         sample_survey_nlr,
+                         sample_survey_apf,
+                         f_save=None):
+    std_series = sample_survey_nlr.series_l[sample_ct_predet_std]
+    predet_std_t_avg = std_series.get_series_avg('perf_np')
+    predet_std_run_time \
+        = [predet_std_t_avg
+           + sample_ct_predet_std
+           * samp_dur] * sample_survey_nlr.exp_ct
+    apf_sample_time = sample_survey_apf.exp_id_np * samp_dur
+    plot_perf_std(
+        sample_survey_apf.exp_id_np,
+        predet_std_run_time,
+        sample_survey_apf.perf_avg_l,
+        apf_sample_time,
+        "predet.", "PRISMA",
+        "PRISMA sample count", "time (s)",
+        f"Runtime Comparison PRISMA vs {sample_ct_predet_std} Predet. Samples",
+        f_save=f_save
+    )
+
+
+def plot_perf_all(sample_ct, ct0, ct1, st0, st1, alg0, alg1,
+                  xlabel, ylabel, title,
+                  show_sample_time=True, show_compute_time=True,
+                  color_list=None, f_save=None):
+    rt0 = ct0 + st0
+    rt1 = ct1 + st1
+    if show_sample_time and show_compute_time:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1, st0, st1, rt0, rt1],
+                        [alg0 + " compute", alg1 + " compute",
+                         alg0 + " sample", alg1 + " sample",
+                         alg0 + " total", alg1 + " runtime"],
+                        xlabel, ylabel, title, color_list=color_list,
+                        f_save=f_save)
+    elif show_compute_time:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1, rt0, rt1],
+                        [alg0 + " compute", alg1 + " compute",
+                         alg0 + " total", alg1 + " total"],
+                        xlabel, ylabel, title, color_list=color_list,
+                        leg_loc=['center left', 1.04, .5],
+                        f_save=f_save)
+    else:
+        plot_ts_compare(sample_ct,
+                        [ct0, ct1],
+                        [alg0 + " compute", alg1 + " compute"],
+                        xlabel, ylabel, title, color_list=color_list,
+                        f_save=f_save)
+
+
+def plot_perf_all_survey(sample_survey_nlr,
+                         sample_survey_apf,
+                         samp_dur,
+                         f_save=None):
+    sample_time = sample_survey_apf.exp_id_np * samp_dur
+    plot_perf_all(sample_survey_apf.exp_id_np,
+                  sample_survey_nlr.perf_avg_l,
+                  sample_survey_apf.perf_avg_l,
+                  sample_time, sample_time,
+                  "predet.", "PRISMA",
+                  "sample count", "time (s)",
+                  "Runtime Comparison PRISMA vs Predet.",
+                  show_sample_time=False,
+                  f_save=f_save
+                  )
+
+
+def plot_p_error_survey(
+        survey_predet, survey_apf,
+        x_label, y_param,
+        leg_labels=["predet.", "PRISMA"],
+        iter_skip=None, f_save=None):
+    predet_h0_err_abs_avg = survey_predet.popt_error_abs_avg[:, 1]
+    predet_h0_err_abs_stddev = survey_predet.popt_error_abs_stddev[:, 1]
+    apf_h0_err_abs_avg = survey_apf.m_error_abs_avg[:, 1]
+    apf_h0_err_abs_stddev = survey_apf.m_error_abs_stddev[:, 1]
+    plot_ts_compare(
+        survey_apf.exp_id_np,
+        [predet_h0_err_abs_avg,
+         apf_h0_err_abs_avg],
+        leg_labels,
+        x_label, f"{y_param} error",
+        f"{y_param} Error Magnitude Comparison",
+        stddev_map={0: predet_h0_err_abs_stddev,
+                    1: apf_h0_err_abs_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_error_survey_all(
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, y_param,
+        iter_skip=None, f_save=None):
+    predet_10_h0_err_abs_avg = survey_predet_10.popt_error_abs_avg[:, 1]
+    predet_33_h0_err_abs_avg = survey_predet_33.popt_error_abs_avg[:, 1]
+    predet_10_h0_err_abs_stddev = survey_predet_10.popt_error_abs_stddev[:, 1]
+    predet_33_h0_err_abs_stddev = survey_predet_33.popt_error_abs_stddev[:, 1]
+    apf_10_h0_err_abs_avg = survey_apf_10.m_error_abs_avg[:, 1]
+    apf_33_h0_err_abs_avg = survey_apf_33.m_error_abs_avg[:, 1]
+    apf_10_h0_err_abs_stddev = survey_apf_10.m_error_abs_stddev[:, 1]
+    apf_33_h0_err_abs_stddev = survey_apf_33.m_error_abs_stddev[:, 1]
+    plot_ts_compare(
+        survey_predet_10.exp_id_np,
+        [predet_10_h0_err_abs_avg, predet_33_h0_err_abs_avg,
+         apf_10_h0_err_abs_avg, apf_33_h0_err_abs_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, f"{y_param} error",
+        f"{y_param} Error Magnitude Comparison",
+        stddev_map={0: predet_10_h0_err_abs_stddev,
+                    1: predet_33_h0_err_abs_stddev,
+                    2: apf_10_h0_err_abs_stddev,
+                    3: apf_33_h0_err_abs_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_stddev_survey(
+        survey_predet, survey_apf,
+        x_label, y_param,
+        leg_labels=["predet.", "PRISMA"],
+        iter_skip=None, f_save=None):
+    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
+    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
+    apf_h0_stddev_avg = survey_apf.m_stddev_ML_avg[:, 1, 1]
+    apf_h0_stddev_stddev = survey_apf.m_stddev_ML_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_apf.exp_id_np,
+        [predet_h0_stddev_avg,
+         apf_h0_stddev_avg],
+        leg_labels,
+        x_label, f"{y_param} confidence" r" (1$\sigma$)",
+        f"{y_param} Confidence PRISMA FIM",
+        stddev_map={0: predet_h0_stddev_stddev,
+                    1: apf_h0_stddev_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_post_stddev_survey(
+        survey_predet, survey_apf,
+        x_label, y_param,
+        leg_labels=["predet.", "PRISMA"],
+        iter_skip=None, f_save=None):
+    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
+    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
+    apf_h0_stddev_avg = survey_apf.m_stddev_avg[:, 1, 1]
+    apf_h0_stddev_stddev = survey_apf.m_stddev_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_apf.exp_id_np,
+        [predet_h0_stddev_avg,
+         apf_h0_stddev_avg],
+        leg_labels,
+        x_label, f"{y_param} confidence" r" (1$\sigma$)",
+        f"{y_param} Confidence PRISMA Posterior",
+        stddev_map={0: predet_h0_stddev_stddev,
+                    1: apf_h0_stddev_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_stddev_survey_all(
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, y_param,
+        iter_skip=None, f_save=None):
+    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
+    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
+    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
+    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
+    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_ML_avg[:, 1, 1]
+    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_ML_avg[:, 1, 1]
+    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_ML_stddev[:, 1, 1]
+    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_ML_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_predet_10.exp_id_np,
+        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
+         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, f"{y_param} confidence" r" (1$\sigma$)",
+        f"{y_param} Confidence PRISMA FIM",
+        stddev_map={0: predet_10_h0_stddev_stddev,
+                    1: predet_33_h0_stddev_stddev,
+                    2: apf_10_h0_stddev_stddev,
+                    3: apf_33_h0_stddev_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_post_stddev_survey_all(
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, y_param,
+        iter_skip=None, f_save=None):
+    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
+    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
+    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
+    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
+    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_avg[:, 1, 1]
+    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_avg[:, 1, 1]
+    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_stddev[:, 1, 1]
+    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_stddev[:, 1, 1]
+    plot_ts_compare(
+        survey_predet_10.exp_id_np,
+        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
+         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, f"{y_param} confidence" r" (1$\sigma$)",
+        f"{y_param} Confidence PRISMA Posterior",
+        stddev_map={0: predet_10_h0_stddev_stddev,
+                    1: predet_33_h0_stddev_stddev,
+                    2: apf_10_h0_stddev_stddev,
+                    3: apf_33_h0_stddev_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )

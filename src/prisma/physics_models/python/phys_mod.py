@@ -2,7 +2,38 @@ from collections.abc import Sequence
 from numbers import Real
 import numpy as np
 
-from .phys_mod_lib import beem_approx, Ibeem_point, kB, T
+from .phys_mod_lib import Ibeem_point, kB, T
+
+
+def beem_approx(x: Real, y0: Real, x0: Real, a: Real) -> Real:
+    """
+    BEEM equation:
+    Y = Yo + H(X-Xo) A (X - Xo)^n
+
+    -Yo, A, and Xo are fit parameters
+
+    -n = 3/2, 2, 5/2 ...
+
+    -H(X-Xo) is the Heaviside or step function, which is 0 for arguments <= 0,
+    and 1 otherwise
+
+    Parameters
+    ----------
+    x
+        Bias voltage input
+    y0
+        Resting current
+    x0
+        Barrier voltage
+    a
+        Gain
+
+    Returns
+    -------
+    BEEM Current
+    """
+    n = 2
+    return y0 + np.heaviside(x - x0, 0.) * a * (x - x0)**n
 
 
 def beem_approx_f(x: Sequence[Real], w: Sequence[Real]) -> list[Real]:
