@@ -18,6 +18,12 @@ This software was developed as part of work at the CINT (Center for Integrated N
 
 ## Installation
 
+PRISMA can be installed using pip:
+
+```bash
+pip install prisma-oed
+```
+
 Install in editable mode for development:
 
 ```bash
