@@ -698,8 +698,10 @@ def plot_p_error_survey_all(
         iter_skip=None, f_save=None):
     predet_10_p_err_abs_avg = get_err(survey_predet_10.popt_error_abs_avg, p=p)
     predet_33_p_err_abs_avg = get_err(survey_predet_33.popt_error_abs_avg, p=p)
-    predet_10_p_err_abs_stddev = get_err(survey_predet_10.popt_error_abs_stddev, p=p)
-    predet_33_p_err_abs_stddev = get_err(survey_predet_33.popt_error_abs_stddev, p=p)
+    predet_10_p_err_abs_stddev \
+        = get_err(survey_predet_10.popt_error_abs_stddev, p=p)
+    predet_33_p_err_abs_stddev \
+        = get_err(survey_predet_33.popt_error_abs_stddev, p=p)
     apf_10_p_err_abs_avg = get_err(survey_apf_10.m_error_abs_avg, p=p)
     apf_33_p_err_abs_avg = get_err(survey_apf_33.m_error_abs_avg, p=p)
     apf_10_p_err_abs_stddev = get_err(survey_apf_10.m_error_abs_stddev, p=p)
@@ -777,8 +779,10 @@ def plot_p_stddev_survey_all(
         iter_skip=None, f_save=None):
     predet_10_p_stddev_avg = get_stddev(survey_predet_10.pcov_stddev_avg, p=p)
     predet_33_p_stddev_avg = get_stddev(survey_predet_33.pcov_stddev_avg, p=p)
-    predet_10_p_stddev_stddev = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
-    predet_33_p_stddev_stddev = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
+    predet_10_p_stddev_stddev \
+        = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
+    predet_33_p_stddev_stddev \
+        = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
     apf_10_p_stddev_avg = get_stddev(survey_apf_10.m_stddev_ML_avg, p=p)
     apf_33_p_stddev_avg = get_stddev(survey_apf_33.m_stddev_ML_avg, p=p)
     apf_10_p_stddev_stddev = get_stddev(survey_apf_10.m_stddev_ML_stddev, p=p)
@@ -808,8 +812,10 @@ def plot_p_post_stddev_survey_all(
         iter_skip=None, f_save=None):
     predet_10_p_stddev_avg = get_stddev(survey_predet_10.pcov_stddev_avg, p=p)
     predet_33_p_stddev_avg = get_stddev(survey_predet_33.pcov_stddev_avg, p=p)
-    predet_10_p_stddev_stddev = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
-    predet_33_p_stddev_stddev = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
+    predet_10_p_stddev_stddev \
+        = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
+    predet_33_p_stddev_stddev \
+        = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
     apf_10_p_stddev_avg = get_stddev(survey_apf_10.m_stddev_avg, p=p)
     apf_33_p_stddev_avg = get_stddev(survey_apf_33.m_stddev_avg, p=p)
     apf_10_p_stddev_stddev = get_stddev(survey_apf_10.m_stddev_stddev, p=p)
