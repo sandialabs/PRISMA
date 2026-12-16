@@ -33,7 +33,9 @@ def get_sigma_sq(nonlin_f_x_n, w, t_n):
     sse = get_SSE(t_n_ML, t_n)
     n = len(t_n)
     p = len(w)
-    s_sq = sse / (n - p)  # variance of epsilon measurement noise
+    # variance of epsilon measurement noise
+    s_sq = sse \
+        / (n - p + np.finfo(np.float64).eps)
     return s_sq
 
 

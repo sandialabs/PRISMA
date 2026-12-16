@@ -2,6 +2,7 @@ from functools import partial
 import jax
 from jax import Array
 from jax import jit
+import jax.numpy as jnp
 from numbers import Real
 from scipy import constants as const
 
@@ -68,3 +69,20 @@ def beem_integral_f_vector_j(x: Array, w: Array,
 
     return Ibeem_point_w_offset_j_v(v, vb, R, Ioff, It,
                                     lower_limit, upper_limit, trapezoid_res)
+
+
+@jit
+def exp_mod_f_j(x, w):
+    y0 = w[0]
+    x0 = w[1]
+    a = w[2]
+    ae = w[3]
+    return a * jnp.exp(ae * (x - x0)) + y0
+
+
+@jit
+def polynom_mod_f_j(x, w):
+    w0 = w[0]
+    w1 = w[1]
+    w2 = w[2]
+    return w0 + w1 * x + w2 * x**2

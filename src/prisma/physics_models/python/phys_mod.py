@@ -157,3 +157,19 @@ def Ibeem_vector_f_w_vectorized(x: Sequence[Real],
         return Ibeem_vector_f(x, w)
     return np.apply_along_axis(func1d=Ibeem_vector_f_argswap, axis=0,
                                arr=w, x=x)
+
+
+def exp_mod(x, y0, x0, a, ae):
+    return a * np.exp(ae * (x - x0)) + y0
+
+
+def exp_mod_f(x, w):
+    return [exp_mod(x_i, w[0], w[1], w[2], w[3]) for x_i in x]
+
+
+def polynom_mod(x, w0, w1, w2):
+    return w0 + w1 * x + w2 * x**2
+
+
+def polynom_mod_f(x, w):
+    return [polynom_mod(x_i, w[0], w[1], w[2]) for x_i in x]

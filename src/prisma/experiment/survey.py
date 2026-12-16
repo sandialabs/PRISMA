@@ -94,7 +94,7 @@ class AbstractSurvey(ABC):
         self.popt_error_abs_avg = np.mean(popt_error_abs, axis=1)
         self.popt_error_abs_stddev = np.std(popt_error_abs, axis=1)
         pcov = self.get_attr_survey_npa('pcov_np')
-        pcov_stddev = np.sqrt(pcov)
+        pcov_stddev = np.sqrt(np.abs(pcov))
         self.pcov_stddev_avg = np.mean(pcov_stddev, axis=1)
         self.pcov_stddev_stddev = np.std(pcov_stddev, axis=1)
 
@@ -319,13 +319,13 @@ class SurveyAPFMixIn:
                                         m_best[i, j],
                                         t_n=series.t_n_series_np[j],
                                         absolute_sigma=False)
-        m_stddev_ML = np.sqrt(m_cov_ML)
+        m_stddev_ML = np.sqrt(np.abs(m_cov_ML))
         self.m_stddev_ML_avg = np.mean(m_stddev_ML, axis=1)
         self.m_stddev_ML_stddev = np.std(m_stddev_ML, axis=1)
         var_prior_l = self.get_attr_survey_l('var_prior_series_np')
         var_best_l = [var_prior[:, -1] for var_prior in var_prior_l]
         var_best = np.stack(var_best_l)
-        m_stddev_best = np.sqrt(var_best)
+        m_stddev_best = np.sqrt(np.abs(var_best))
         self.m_stddev_avg = np.mean(m_stddev_best, axis=1)
         self.m_stddev_stddev = np.std(m_stddev_best, axis=1)
 

@@ -648,24 +648,43 @@ def plot_perf_all_survey(sample_survey_nlr,
                   )
 
 
+def get_err(p_err_abs_survey, p: int | None = None):
+    if p is None:
+        return np.mean(p_err_abs_survey, axis=1)
+    else:
+        return p_err_abs_survey[:, p]
+
+
+def get_stddev(p_stddev_survey, p: int | None = None):
+    if p is None:
+        exp_ct = len(p_stddev_survey)
+        avg_diag_np = np.empty(exp_ct)
+        for i in range(exp_ct):
+            avg_diag_np[i] = np.mean(np.diag(p_stddev_survey[i]))
+        return avg_diag_np
+    else:
+        return p_stddev_survey[:, p, p]
+
+
 def plot_p_error_survey(
         survey_predet, survey_apf,
         x_label, y_param,
+        p: int | None = 1,
         leg_labels=["predet.", "PRISMA"],
         iter_skip=None, f_save=None):
-    predet_h0_err_abs_avg = survey_predet.popt_error_abs_avg[:, 1]
-    predet_h0_err_abs_stddev = survey_predet.popt_error_abs_stddev[:, 1]
-    apf_h0_err_abs_avg = survey_apf.m_error_abs_avg[:, 1]
-    apf_h0_err_abs_stddev = survey_apf.m_error_abs_stddev[:, 1]
+    predet_p_err_abs_avg = get_err(survey_predet.popt_error_abs_avg, p=p)
+    predet_p_err_abs_stddev = get_err(survey_predet.popt_error_abs_stddev, p=p)
+    apf_p_err_abs_avg = get_err(survey_apf.m_error_abs_avg, p=p)
+    apf_p_err_abs_stddev = get_err(survey_apf.m_error_abs_stddev, p=p)
     plot_ts_compare(
         survey_apf.exp_id_np,
-        [predet_h0_err_abs_avg,
-         apf_h0_err_abs_avg],
+        [predet_p_err_abs_avg,
+         apf_p_err_abs_avg],
         leg_labels,
         x_label, f"{y_param} error",
         f"{y_param} Error Magnitude Comparison",
-        stddev_map={0: predet_h0_err_abs_stddev,
-                    1: apf_h0_err_abs_stddev},
+        stddev_map={0: predet_p_err_abs_stddev,
+                    1: apf_p_err_abs_stddev},
         iter_skip=iter_skip,
         f_save=f_save
     )
@@ -675,26 +694,27 @@ def plot_p_error_survey_all(
         survey_predet_10, survey_predet_33,
         survey_apf_10, survey_apf_33,
         x_label, y_param,
+        p: int | None = 1,
         iter_skip=None, f_save=None):
-    predet_10_h0_err_abs_avg = survey_predet_10.popt_error_abs_avg[:, 1]
-    predet_33_h0_err_abs_avg = survey_predet_33.popt_error_abs_avg[:, 1]
-    predet_10_h0_err_abs_stddev = survey_predet_10.popt_error_abs_stddev[:, 1]
-    predet_33_h0_err_abs_stddev = survey_predet_33.popt_error_abs_stddev[:, 1]
-    apf_10_h0_err_abs_avg = survey_apf_10.m_error_abs_avg[:, 1]
-    apf_33_h0_err_abs_avg = survey_apf_33.m_error_abs_avg[:, 1]
-    apf_10_h0_err_abs_stddev = survey_apf_10.m_error_abs_stddev[:, 1]
-    apf_33_h0_err_abs_stddev = survey_apf_33.m_error_abs_stddev[:, 1]
+    predet_10_p_err_abs_avg = get_err(survey_predet_10.popt_error_abs_avg, p=p)
+    predet_33_p_err_abs_avg = get_err(survey_predet_33.popt_error_abs_avg, p=p)
+    predet_10_p_err_abs_stddev = get_err(survey_predet_10.popt_error_abs_stddev, p=p)
+    predet_33_p_err_abs_stddev = get_err(survey_predet_33.popt_error_abs_stddev, p=p)
+    apf_10_p_err_abs_avg = get_err(survey_apf_10.m_error_abs_avg, p=p)
+    apf_33_p_err_abs_avg = get_err(survey_apf_33.m_error_abs_avg, p=p)
+    apf_10_p_err_abs_stddev = get_err(survey_apf_10.m_error_abs_stddev, p=p)
+    apf_33_p_err_abs_stddev = get_err(survey_apf_33.m_error_abs_stddev, p=p)
     plot_ts_compare(
         survey_predet_10.exp_id_np,
-        [predet_10_h0_err_abs_avg, predet_33_h0_err_abs_avg,
-         apf_10_h0_err_abs_avg, apf_33_h0_err_abs_avg],
+        [predet_10_p_err_abs_avg, predet_33_p_err_abs_avg,
+         apf_10_p_err_abs_avg, apf_33_p_err_abs_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
         x_label, f"{y_param} error",
         f"{y_param} Error Magnitude Comparison",
-        stddev_map={0: predet_10_h0_err_abs_stddev,
-                    1: predet_33_h0_err_abs_stddev,
-                    2: apf_10_h0_err_abs_stddev,
-                    3: apf_33_h0_err_abs_stddev},
+        stddev_map={0: predet_10_p_err_abs_stddev,
+                    1: predet_33_p_err_abs_stddev,
+                    2: apf_10_p_err_abs_stddev,
+                    3: apf_33_p_err_abs_stddev},
         leg_loc=['center left', 1.04, .5],
         iter_skip=iter_skip,
         f_save=f_save
@@ -704,21 +724,22 @@ def plot_p_error_survey_all(
 def plot_p_stddev_survey(
         survey_predet, survey_apf,
         x_label, y_param,
+        p: int | None = 1,
         leg_labels=["predet.", "PRISMA"],
         iter_skip=None, f_save=None):
-    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
-    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
-    apf_h0_stddev_avg = survey_apf.m_stddev_ML_avg[:, 1, 1]
-    apf_h0_stddev_stddev = survey_apf.m_stddev_ML_stddev[:, 1, 1]
+    predet_p_stddev_avg = get_stddev(survey_predet.pcov_stddev_avg, p=p)
+    predet_p_stddev_stddev = get_stddev(survey_predet.pcov_stddev_stddev, p=p)
+    apf_p_stddev_avg = get_stddev(survey_apf.m_stddev_ML_avg, p=p)
+    apf_p_stddev_stddev = get_stddev(survey_apf.m_stddev_ML_stddev, p=p)
     plot_ts_compare(
         survey_apf.exp_id_np,
-        [predet_h0_stddev_avg,
-         apf_h0_stddev_avg],
+        [predet_p_stddev_avg,
+         apf_p_stddev_avg],
         leg_labels,
         x_label, f"{y_param} confidence" r" (1$\sigma$)",
         f"{y_param} Confidence PRISMA FIM",
-        stddev_map={0: predet_h0_stddev_stddev,
-                    1: apf_h0_stddev_stddev},
+        stddev_map={0: predet_p_stddev_stddev,
+                    1: apf_p_stddev_stddev},
         iter_skip=iter_skip,
         f_save=f_save
     )
@@ -727,21 +748,22 @@ def plot_p_stddev_survey(
 def plot_p_post_stddev_survey(
         survey_predet, survey_apf,
         x_label, y_param,
+        p: int | None = 1,
         leg_labels=["predet.", "PRISMA"],
         iter_skip=None, f_save=None):
-    predet_h0_stddev_avg = survey_predet.pcov_stddev_avg[:, 1, 1]
-    predet_h0_stddev_stddev = survey_predet.pcov_stddev_stddev[:, 1, 1]
-    apf_h0_stddev_avg = survey_apf.m_stddev_avg[:, 1, 1]
-    apf_h0_stddev_stddev = survey_apf.m_stddev_stddev[:, 1, 1]
+    predet_p_stddev_avg = get_stddev(survey_predet.pcov_stddev_avg, p=p)
+    predet_p_stddev_stddev = get_stddev(survey_predet.pcov_stddev_stddev, p=p)
+    apf_p_stddev_avg = get_stddev(survey_apf.m_stddev_avg, p=p)
+    apf_p_stddev_stddev = get_stddev(survey_apf.m_stddev_stddev, p=p)
     plot_ts_compare(
         survey_apf.exp_id_np,
-        [predet_h0_stddev_avg,
-         apf_h0_stddev_avg],
+        [predet_p_stddev_avg,
+         apf_p_stddev_avg],
         leg_labels,
         x_label, f"{y_param} confidence" r" (1$\sigma$)",
         f"{y_param} Confidence PRISMA Posterior",
-        stddev_map={0: predet_h0_stddev_stddev,
-                    1: apf_h0_stddev_stddev},
+        stddev_map={0: predet_p_stddev_stddev,
+                    1: apf_p_stddev_stddev},
         iter_skip=iter_skip,
         f_save=f_save
     )
@@ -751,26 +773,27 @@ def plot_p_stddev_survey_all(
         survey_predet_10, survey_predet_33,
         survey_apf_10, survey_apf_33,
         x_label, y_param,
+        p: int | None = 1,
         iter_skip=None, f_save=None):
-    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
-    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
-    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
-    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
-    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_ML_avg[:, 1, 1]
-    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_ML_avg[:, 1, 1]
-    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_ML_stddev[:, 1, 1]
-    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_ML_stddev[:, 1, 1]
+    predet_10_p_stddev_avg = get_stddev(survey_predet_10.pcov_stddev_avg, p=p)
+    predet_33_p_stddev_avg = get_stddev(survey_predet_33.pcov_stddev_avg, p=p)
+    predet_10_p_stddev_stddev = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
+    predet_33_p_stddev_stddev = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
+    apf_10_p_stddev_avg = get_stddev(survey_apf_10.m_stddev_ML_avg, p=p)
+    apf_33_p_stddev_avg = get_stddev(survey_apf_33.m_stddev_ML_avg, p=p)
+    apf_10_p_stddev_stddev = get_stddev(survey_apf_10.m_stddev_ML_stddev, p=p)
+    apf_33_p_stddev_stddev = get_stddev(survey_apf_33.m_stddev_ML_stddev, p=p)
     plot_ts_compare(
         survey_predet_10.exp_id_np,
-        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
-         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        [predet_10_p_stddev_avg, predet_33_p_stddev_avg,
+         apf_10_p_stddev_avg, apf_33_p_stddev_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
         x_label, f"{y_param} confidence" r" (1$\sigma$)",
         f"{y_param} Confidence PRISMA FIM",
-        stddev_map={0: predet_10_h0_stddev_stddev,
-                    1: predet_33_h0_stddev_stddev,
-                    2: apf_10_h0_stddev_stddev,
-                    3: apf_33_h0_stddev_stddev},
+        stddev_map={0: predet_10_p_stddev_stddev,
+                    1: predet_33_p_stddev_stddev,
+                    2: apf_10_p_stddev_stddev,
+                    3: apf_33_p_stddev_stddev},
         leg_loc=['center left', 1.04, .5],
         iter_skip=iter_skip,
         f_save=f_save
@@ -781,26 +804,27 @@ def plot_p_post_stddev_survey_all(
         survey_predet_10, survey_predet_33,
         survey_apf_10, survey_apf_33,
         x_label, y_param,
+        p: int | None = 1,
         iter_skip=None, f_save=None):
-    predet_10_h0_stddev_avg = survey_predet_10.pcov_stddev_avg[:, 1, 1]
-    predet_33_h0_stddev_avg = survey_predet_33.pcov_stddev_avg[:, 1, 1]
-    predet_10_h0_stddev_stddev = survey_predet_10.pcov_stddev_stddev[:, 1, 1]
-    predet_33_h0_stddev_stddev = survey_predet_33.pcov_stddev_stddev[:, 1, 1]
-    apf_10_h0_stddev_avg = survey_apf_10.m_stddev_avg[:, 1, 1]
-    apf_33_h0_stddev_avg = survey_apf_33.m_stddev_avg[:, 1, 1]
-    apf_10_h0_stddev_stddev = survey_apf_10.m_stddev_stddev[:, 1, 1]
-    apf_33_h0_stddev_stddev = survey_apf_33.m_stddev_stddev[:, 1, 1]
+    predet_10_p_stddev_avg = get_stddev(survey_predet_10.pcov_stddev_avg, p=p)
+    predet_33_p_stddev_avg = get_stddev(survey_predet_33.pcov_stddev_avg, p=p)
+    predet_10_p_stddev_stddev = get_stddev(survey_predet_10.pcov_stddev_stddev, p=p)
+    predet_33_p_stddev_stddev = get_stddev(survey_predet_33.pcov_stddev_stddev, p=p)
+    apf_10_p_stddev_avg = get_stddev(survey_apf_10.m_stddev_avg, p=p)
+    apf_33_p_stddev_avg = get_stddev(survey_apf_33.m_stddev_avg, p=p)
+    apf_10_p_stddev_stddev = get_stddev(survey_apf_10.m_stddev_stddev, p=p)
+    apf_33_p_stddev_stddev = get_stddev(survey_apf_33.m_stddev_stddev, p=p)
     plot_ts_compare(
         survey_predet_10.exp_id_np,
-        [predet_10_h0_stddev_avg, predet_33_h0_stddev_avg,
-         apf_10_h0_stddev_avg, apf_33_h0_stddev_avg],
+        [predet_10_p_stddev_avg, predet_33_p_stddev_avg,
+         apf_10_p_stddev_avg, apf_33_p_stddev_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
         x_label, f"{y_param} confidence" r" (1$\sigma$)",
         f"{y_param} Confidence PRISMA Posterior",
-        stddev_map={0: predet_10_h0_stddev_stddev,
-                    1: predet_33_h0_stddev_stddev,
-                    2: apf_10_h0_stddev_stddev,
-                    3: apf_33_h0_stddev_stddev},
+        stddev_map={0: predet_10_p_stddev_stddev,
+                    1: predet_33_p_stddev_stddev,
+                    2: apf_10_p_stddev_stddev,
+                    3: apf_33_p_stddev_stddev},
         leg_loc=['center left', 1.04, .5],
         iter_skip=iter_skip,
         f_save=f_save
