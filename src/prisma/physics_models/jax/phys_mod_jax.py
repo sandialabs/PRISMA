@@ -81,6 +81,13 @@ def exp_mod_f_j(x, w):
 
 
 @jit
+def exp2_mod_f_j(x, w):
+    a = w[0]
+    b = w[1]
+    return a * jnp.exp(b * x)
+
+
+@jit
 def polynom_mod_f_j(x, w):
     w0 = w[0]
     w1 = w[1]

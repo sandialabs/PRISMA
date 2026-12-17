@@ -690,6 +690,30 @@ def plot_p_error_survey(
     )
 
 
+def plot_p_error_ML_survey(
+        survey_predet, survey_apf,
+        x_label, y_param,
+        p: int | None = 1,
+        leg_labels=["predet.", "PRISMA"],
+        iter_skip=None, f_save=None):
+    predet_p_err_abs_avg = get_err(survey_predet.popt_error_abs_avg, p=p)
+    predet_p_err_abs_stddev = get_err(survey_predet.popt_error_abs_stddev, p=p)
+    apf_p_err_abs_avg = get_err(survey_apf.popt_error_abs_avg, p=p)
+    apf_p_err_abs_stddev = get_err(survey_apf.popt_error_abs_stddev, p=p)
+    plot_ts_compare(
+        survey_apf.exp_id_np,
+        [predet_p_err_abs_avg,
+         apf_p_err_abs_avg],
+        leg_labels,
+        x_label, f"{y_param} ML error",
+        f"{y_param} ML Error Magnitude",
+        stddev_map={0: predet_p_err_abs_stddev,
+                    1: apf_p_err_abs_stddev},
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
 def plot_p_error_survey_all(
         survey_predet_10, survey_predet_33,
         survey_apf_10, survey_apf_33,
@@ -706,6 +730,39 @@ def plot_p_error_survey_all(
     apf_33_p_err_abs_avg = get_err(survey_apf_33.m_error_abs_avg, p=p)
     apf_10_p_err_abs_stddev = get_err(survey_apf_10.m_error_abs_stddev, p=p)
     apf_33_p_err_abs_stddev = get_err(survey_apf_33.m_error_abs_stddev, p=p)
+    plot_ts_compare(
+        survey_predet_10.exp_id_np,
+        [predet_10_p_err_abs_avg, predet_33_p_err_abs_avg,
+         apf_10_p_err_abs_avg, apf_33_p_err_abs_avg],
+        ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
+        x_label, f"{y_param} error",
+        f"{y_param} Error Magnitude Comparison",
+        stddev_map={0: predet_10_p_err_abs_stddev,
+                    1: predet_33_p_err_abs_stddev,
+                    2: apf_10_p_err_abs_stddev,
+                    3: apf_33_p_err_abs_stddev},
+        leg_loc=['center left', 1.04, .5],
+        iter_skip=iter_skip,
+        f_save=f_save
+    )
+
+
+def plot_p_error_ML_survey_all(
+        survey_predet_10, survey_predet_33,
+        survey_apf_10, survey_apf_33,
+        x_label, y_param,
+        p: int | None = 1,
+        iter_skip=None, f_save=None):
+    predet_10_p_err_abs_avg = get_err(survey_predet_10.popt_error_abs_avg, p=p)
+    predet_33_p_err_abs_avg = get_err(survey_predet_33.popt_error_abs_avg, p=p)
+    predet_10_p_err_abs_stddev \
+        = get_err(survey_predet_10.popt_error_abs_stddev, p=p)
+    predet_33_p_err_abs_stddev \
+        = get_err(survey_predet_33.popt_error_abs_stddev, p=p)
+    apf_10_p_err_abs_avg = get_err(survey_apf_10.popt_error_abs_avg, p=p)
+    apf_33_p_err_abs_avg = get_err(survey_apf_33.popt_error_abs_avg, p=p)
+    apf_10_p_err_abs_stddev = get_err(survey_apf_10.popt_error_abs_stddev, p=p)
+    apf_33_p_err_abs_stddev = get_err(survey_apf_33.popt_error_abs_stddev, p=p)
     plot_ts_compare(
         survey_predet_10.exp_id_np,
         [predet_10_p_err_abs_avg, predet_33_p_err_abs_avg,

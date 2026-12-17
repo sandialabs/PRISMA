@@ -8,6 +8,7 @@ from .plot_lib import plot_function_targets, plot_predictive_train, \
     plot_posterior_train_iter, plot_posterior_train_i, \
     plot_perf_std_survey, plot_perf_all_survey, \
     plot_p_error_survey, plot_p_stddev_survey, \
+    plot_p_error_ML_survey, plot_p_error_ML_survey_all, \
     plot_p_error_survey_all, plot_p_stddev_survey_all, \
     plot_p_post_stddev_survey, plot_p_post_stddev_survey_all
 
@@ -29,5 +30,6 @@ __all__ = ['plot_function_targets', 'plot_predictive_train',
            'plot_posterior_train_iter', 'plot_posterior_train_i',
            'plot_perf_std_survey', 'plot_perf_all_survey',
            'plot_p_error_survey', 'plot_p_stddev_survey',
+           'plot_p_error_ML_survey', 'plot_p_error_ML_survey_all',
            'plot_p_error_survey_all', 'plot_p_stddev_survey_all',
            'plot_p_post_stddev_survey', 'plot_p_post_stddev_survey_all']

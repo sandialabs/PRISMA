@@ -167,6 +167,14 @@ def exp_mod_f(x, w):
     return [exp_mod(x_i, w[0], w[1], w[2], w[3]) for x_i in x]
 
 
+def exp2_mod(x, a, b):
+    return a * np.exp(b * x)
+
+
+def exp2_mod_f(x, w):
+    return [exp2_mod(x_i, w[0], w[1]) for x_i in x]
+
+
 def polynom_mod(x, w0, w1, w2):
     return w0 + w1 * x + w2 * x**2
 
