@@ -173,3 +173,11 @@ def polynom_mod(x, w0, w1, w2):
 
 def polynom_mod_f(x, w):
     return [polynom_mod(x_i, w[0], w[1], w[2]) for x_i in x]
+
+
+def sin_mod(x, w0, w1, w2, w3):
+    return w0 + w3 * np.sin(w2 * (x - w1))
+
+
+def sin_mod_f(x, w):
+    return [sin_mod(x_i, w[0], w[1], w[2], w[3]) for x_i in x]

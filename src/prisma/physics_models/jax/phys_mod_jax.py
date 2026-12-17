@@ -86,3 +86,12 @@ def polynom_mod_f_j(x, w):
     w1 = w[1]
     w2 = w[2]
     return w0 + w1 * x + w2 * x**2
+
+
+@jit
+def sin_mod_f_j(x, w):
+    w0 = w[0]
+    w1 = w[1]
+    w2 = w[2]
+    w3 = w[3]
+    return w0 + w3 * jnp.sin(w2 * (x - w1))

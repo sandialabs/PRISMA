@@ -84,19 +84,19 @@ class AbstractSurvey(ABC):
 
     def get_stats_cf(self):
         popt = self.get_attr_survey_npa('popt_np')
-        self.popt_avg = np.mean(popt, axis=1)
-        self.popt_stddev = np.std(popt, axis=1)
+        self.popt_avg = np.nanmean(popt, axis=1)
+        self.popt_stddev = np.nanstd(popt, axis=1)
         w_actual = self._get_w_actual()
         popt_error = popt - w_actual
-        self.popt_error_avg = np.mean(popt_error, axis=1)
-        self.popt_error_stddev = np.std(popt_error, axis=1)
+        self.popt_error_avg = np.nanmean(popt_error, axis=1)
+        self.popt_error_stddev = np.nanstd(popt_error, axis=1)
         popt_error_abs = np.abs(popt_error)
-        self.popt_error_abs_avg = np.mean(popt_error_abs, axis=1)
-        self.popt_error_abs_stddev = np.std(popt_error_abs, axis=1)
+        self.popt_error_abs_avg = np.nanmean(popt_error_abs, axis=1)
+        self.popt_error_abs_stddev = np.nanstd(popt_error_abs, axis=1)
         pcov = self.get_attr_survey_npa('pcov_np')
         pcov_stddev = np.sqrt(np.abs(pcov))
-        self.pcov_stddev_avg = np.mean(pcov_stddev, axis=1)
-        self.pcov_stddev_stddev = np.std(pcov_stddev, axis=1)
+        self.pcov_stddev_avg = np.nanmean(pcov_stddev, axis=1)
+        self.pcov_stddev_stddev = np.nanstd(pcov_stddev, axis=1)
 
     def save(self, save_dir, survey_name="exp"):
         for i, series in enumerate(self.series_l):
