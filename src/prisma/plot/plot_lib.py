@@ -769,7 +769,7 @@ def plot_p_error_ML_survey_all(
          apf_10_p_err_abs_avg, apf_33_p_err_abs_avg],
         ["predet. 10", "predet. 33", "PRISMA 10", "PRISMA 33"],
         x_label, f"{y_param} error",
-        f"{y_param} Error Magnitude Comparison",
+        f"{y_param} ML Error Magnitude",
         stddev_map={0: predet_10_p_err_abs_stddev,
                     1: predet_33_p_err_abs_stddev,
                     2: apf_10_p_err_abs_stddev,
